@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
+use App\Models\Certificate;
 use App\Models\ClassSession;
 use App\Models\Coupon;
 use App\Models\Course;
@@ -161,6 +162,37 @@ class RbacEnforcementTest extends TestCase
             'reports.view' => [fn ($f) => ['GET', "$base/siswa/report"]],
             'leaderboard.view' => [fn ($f) => ['GET', "$base/siswa/leaderboard"]],
 
+            // Fitur belajar Karyawan: hanya pelatihan/webinar yang dibeli sendiri.
+            'karyawan.learning.view' => [
+                fn ($f) => ['GET', "$base/karyawan/summary"],
+                fn ($f) => ['GET', "$base/karyawan/catalog"],
+                fn ($f) => ['GET', "$base/karyawan/courses"],
+                fn ($f) => ['GET', "$base/karyawan/courses/{$f->training->id}"],
+            ],
+            'karyawan.learning.progress' => [
+                fn ($f) => ['POST', "$base/karyawan/materials/{$f->trainingMaterial->id}/complete"],
+                fn ($f) => ['POST', "$base/karyawan/materials/{$f->trainingMaterial->id}/study"],
+            ],
+            'karyawan.sessions.join' => [fn ($f) => ['POST', "$base/karyawan/sessions/{$f->trainingSession->id}/join"]],
+            'karyawan.assignments.submit' => [
+                fn ($f) => ['GET', "$base/karyawan/assignments"],
+                fn ($f) => ['GET', "$base/karyawan/assignments/{$f->trainingAssignment->id}"],
+                fn ($f) => ['POST', "$base/karyawan/assignments/{$f->trainingAssignment->id}/submissions", ['answers' => []]],
+            ],
+            'karyawan.reports.view' => [fn ($f) => ['GET', "$base/karyawan/report"]],
+            'karyawan.enroll' => [fn ($f) => ['POST', "$base/karyawan/courses/{$f->training->id}/enroll"]],
+            'karyawan.certificates.request' => [
+                fn ($f) => ['GET', "$base/karyawan/certificates"],
+                fn ($f) => ['POST', "$base/karyawan/certificates", ['course_id' => $f->training->id]],
+                fn ($f) => ['GET', "$base/karyawan/certificates/{$f->approvedCertificate->id}"],
+                fn ($f) => ['GET', "$base/karyawan/certificates/{$f->approvedCertificate->id}/download"],
+                fn ($f) => ['POST', "$base/karyawan/certificates/{$f->rejectedCertificate->id}/resubmit"],
+            ],
+            'certificates.review' => [
+                fn ($f) => ['GET', "$base/admin/certificates"],
+                fn ($f) => ['PATCH', "$base/admin/certificates/{$f->reviewCertificate->id}", ['decision' => Certificate::STATUS_APPROVED]],
+            ],
+
             'lembaga.students.view' => [fn ($f) => ['GET', "$base/lembaga/students"], fn ($f) => ['GET', "$base/lembaga/students/{$f->student->id}"]],
             'lembaga.vouchers.view' => [fn ($f) => ['GET', "$base/lembaga/vouchers"], fn ($f) => ['GET', "$base/lembaga/vouchers/{$f->coupon->id}"]],
             'lembaga.vouchers.create' => [fn ($f) => ['POST', "$base/lembaga/vouchers", ['name' => 'Voucher Uji', 'code' => 'LEM'.random_int(1000, 9999), 'discount_type' => 'percentage', 'discount_value' => 10, 'expires_at' => now()->addMonth()->toDateString()]]],
@@ -237,6 +269,18 @@ class RbacEnforcementTest extends TestCase
             'my_assignments.create' => [fn ($f) => ['POST', "$b/siswa/assignments/{$f->ownAssignment->id}/submissions", ['answers' => []]]],
             'learning_report.read' => [fn ($f) => ['GET', "$b/siswa/report"]],
             'leaderboard_student.read' => [fn ($f) => ['GET', "$b/siswa/leaderboard"]],
+
+            'karyawan_classes.read' => [fn ($f) => ['GET', "$b/karyawan/summary"], fn ($f) => ['GET', "$b/karyawan/courses"], fn ($f) => ['GET', "$b/karyawan/courses/{$f->training->id}"]],
+            'karyawan_progress.update' => [fn ($f) => ['POST', "$b/karyawan/materials/{$f->trainingMaterial->id}/complete"], fn ($f) => ['POST', "$b/karyawan/materials/{$f->trainingMaterial->id}/study"]],
+            'karyawan_attendance.create' => [fn ($f) => ['POST', "$b/karyawan/sessions/{$f->trainingSession->id}/join"]],
+            'karyawan_assignments.create' => [fn ($f) => ['POST', "$b/karyawan/assignments/{$f->trainingAssignment->id}/submissions", ['answers' => []]]],
+            'karyawan_assignments.read' => [fn ($f) => ['GET', "$b/karyawan/assignments"], fn ($f) => ['GET', "$b/karyawan/assignments/{$f->trainingAssignment->id}"]],
+            'karyawan_report.read' => [fn ($f) => ['GET', "$b/karyawan/report"]],
+            'karyawan_payment.create' => [fn ($f) => ['POST', "$b/karyawan/courses/{$f->training->id}/enroll"]],
+            'certificate_request.create' => [fn ($f) => ['POST', "$b/karyawan/certificates", ['course_id' => $f->training->id]]],
+            'certificate_request.read' => [fn ($f) => ['GET', "$b/karyawan/certificates"], fn ($f) => ['GET', "$b/karyawan/certificates/{$f->approvedCertificate->id}"], fn ($f) => ['GET', "$b/karyawan/certificates/{$f->approvedCertificate->id}/download"]],
+            'certification.read' => [fn ($f) => ['GET', "$b/admin/certificates"]],
+            'certification.update' => [fn ($f) => ['PATCH', "$b/admin/certificates/{$f->reviewCertificate->id}", ['decision' => Certificate::STATUS_APPROVED]]],
 
             'coupons.create' => [fn ($f) => ['POST', "$b/coupons", ['code' => 'CELL'.random_int(100, 999), 'discount_type' => 'percentage', 'discount_value' => 10]]],
             'coupons.read' => [fn ($f) => ['GET', "$b/coupons"], fn ($f) => ['GET', "$b/coupons/{$f->coupon->id}"]],
@@ -389,6 +433,75 @@ class RbacEnforcementTest extends TestCase
                 'xp_points' => 0,
         ]);
 
+        // Pelatihan milik Karyawan sendiri: dipakai probe fitur belajar dan sertifikat.
+        $training = Course::factory()->training()->active()->mentoredBy($this->userWithRole(Role::MENTOR))->create();
+        Enrollment::factory()->create(['course_id' => $training->id, 'user_id' => $actor->id, 'status' => Enrollment::STATUS_ACTIVE]);
+        $trainingModule = CourseModule::factory()->create(['course_id' => $training->id]);
+        $trainingMaterial = Material::factory()->create(['course_module_id' => $trainingModule->id, 'xp_points' => 0]);
+        $trainingSession = ClassSession::factory()->create([
+            'course_id' => $training->id,
+            'starts_at' => now()->subMinutes(5),
+            'ends_at' => now()->addHour(),
+            'status' => ClassSession::STATUS_SCHEDULED,
+            'mode' => ClassSession::MODE_ONLINE,
+            'meeting_url' => 'https://meet.google.com/uji-karyawan',
+        ]);
+        $trainingAssignment = Assignment::create([
+            'course_id' => $training->id,
+            'title' => 'Evaluasi Karyawan '.$n,
+            'kind' => Assignment::KIND_TASK,
+            'status' => Assignment::STATUS_APPROVED,
+            'is_active' => true,
+            'starts_at' => now()->subHour(),
+            'due_at' => now()->addDay(),
+            'xp_points' => 0,
+        ]);
+
+        $certificateData = fn (Course $course) => [
+            'recipient_name' => $actor->name,
+            'course_title' => $course->title,
+            'kind' => 'Pelatihan',
+            'held_at' => now()->toDateString(),
+            'skills' => 'kompetensi uji RBAC',
+            'mentor_name' => $course->mentor?->name,
+            'issuer_name' => 'LMS Maxy Academy',
+            'issuer_title' => 'LMS Maxy Academy',
+        ];
+
+        $approvedCertificate = Certificate::create([
+            'user_id' => $actor->id,
+            'course_id' => $training->id,
+            'status' => Certificate::STATUS_APPROVED,
+            'number' => 'NO. RBAC-'.$n.'/2026',
+            'data' => $certificateData($training),
+            'submitted_at' => now()->subDay(),
+            'reviewed_at' => now()->subDay(),
+            'issued_at' => now()->subDay(),
+        ]);
+
+        // Kursus kedua tanpa evaluasi/sesi lampau: syarat sertifikat terpenuhi untuk pengajuan ulang.
+        $retakeCourse = Course::factory()->training()->active()->mentoredBy($this->userWithRole(Role::MENTOR))->create();
+        Enrollment::factory()->create(['course_id' => $retakeCourse->id, 'user_id' => $actor->id, 'status' => Enrollment::STATUS_ACTIVE]);
+        $rejectedCertificate = Certificate::create([
+            'user_id' => $actor->id,
+            'course_id' => $retakeCourse->id,
+            'status' => Certificate::STATUS_REJECTED,
+            'data' => $certificateData($retakeCourse),
+            'submitted_at' => now()->subDays(2),
+            'reviewed_at' => now()->subDay(),
+            'review_note' => 'Data kehadiran belum lengkap.',
+        ]);
+
+        // Pengajuan menunggu untuk probe keputusan Admin.
+        $reviewCourse = Course::factory()->training()->active()->mentoredBy($this->userWithRole(Role::MENTOR))->create();
+        $reviewCertificate = Certificate::create([
+            'user_id' => $student->id,
+            'course_id' => $reviewCourse->id,
+            'status' => Certificate::STATUS_PENDING,
+            'data' => array_merge($certificateData($reviewCourse), ['recipient_name' => $student->name]),
+            'submitted_at' => now(),
+        ]);
+
         $institution = Institution::factory()->withBank()->create();
         Transaction::factory()->amount(1_000_000)->create(['institution_id' => $institution->id]);
 
@@ -439,6 +552,13 @@ class RbacEnforcementTest extends TestCase
             'ownMaterial' => $ownMaterial,
             'ownSession' => $ownSession,
             'ownAssignment' => $ownAssignment,
+            'training' => $training,
+            'trainingMaterial' => $trainingMaterial,
+            'trainingSession' => $trainingSession,
+            'trainingAssignment' => $trainingAssignment,
+            'approvedCertificate' => $approvedCertificate,
+            'rejectedCertificate' => $rejectedCertificate,
+            'reviewCertificate' => $reviewCertificate,
         ];
     }
 
@@ -614,6 +734,7 @@ class RbacEnforcementTest extends TestCase
             'payout' => $f->payout->id, 'role' => $f->customRole->id, 'level' => $f->level->id,
             'assignment' => $f->assignment->id, 'submission' => $f->submission->id,
             'discussion' => $f->discussion->id, 'reply' => $f->reply->id,
+            'certificate' => $f->reviewCertificate->id,
         ];
 
         foreach ($names as $name) {
@@ -663,9 +784,10 @@ class RbacEnforcementTest extends TestCase
         usort($routes, fn ($a, $b) => (int) ($a[0] !== 'GET') <=> (int) ($b[0] !== 'GET'));
 
         foreach ($routes as [$method, $uri, $names]) {
-            // Rute /siswa/* dan /lembaga/* menyajikan data milik pengguna yang login (peran Siswa/Lembaga),
-            // sama seperti batas kepemilikan pada Policy: Admin pun tidak boleh membaca data orang lain lewat rute itu.
-            if (str_starts_with($uri, '/api/v1/siswa/') || str_starts_with($uri, '/api/v1/lembaga/')) {
+            // Rute /siswa/*, /karyawan/*, dan /lembaga/* menyajikan data milik pengguna yang login
+            // (peran Siswa/Karyawan/Lembaga), sama seperti batas kepemilikan pada Policy: Admin pun
+            // tidak boleh membaca data orang lain lewat rute itu.
+            if (str_starts_with($uri, '/api/v1/siswa/') || str_starts_with($uri, '/api/v1/karyawan/') || str_starts_with($uri, '/api/v1/lembaga/')) {
                 continue;
             }
 

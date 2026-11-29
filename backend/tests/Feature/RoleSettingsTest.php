@@ -130,13 +130,20 @@ class RoleSettingsTest extends TestCase
         $matrix = collect($this->asAdmin()->getJson($this->url(Role::SISWA))->json('matrix'))->flatMap(fn ($m) => $m['activities'])->keyBy('key');
         $employeeMatrix = collect($this->asAdmin()->getJson($this->url(Role::KARYAWAN))->json('matrix'))->flatMap(fn ($m) => $m['activities'])->keyBy('key');
 
-        // Karyawan belum punya API fitur belajar: barisnya tetap tampil tetapi tidak dapat dinyalakan.
-        $this->assertSame('planned', $employeeMatrix['karyawan_classes']['status']);
+        // Fitur belajar Karyawan sudah dibangun: selnya aktif dan menunjuk izin penegakannya.
+        $this->assertSame('active', $employeeMatrix['karyawan_classes']['status']);
         $cell = collect($employeeMatrix['karyawan_classes']['cells'])->firstWhere('action', 'read');
-        $this->assertSame('unavailable', $cell['state']);
-        $this->assertNull($cell['slug']);
-        $this->assertFalse($cell['editable']);
-        $this->assertSame('Fitur belum dibangun.', $cell['reason']);
+        $this->assertSame('on', $cell['state']);
+        $this->assertSame('karyawan.learning.view', $cell['slug']);
+        $this->assertTrue($cell['editable']);
+
+        // Fitur yang belum dibangun tetap tampil tetapi tidak dapat dinyalakan.
+        $this->assertSame('planned', $matrix['payment']['status']);
+        $planned = collect($matrix['payment']['cells'])->firstWhere('action', 'create');
+        $this->assertSame('unavailable', $planned['state']);
+        $this->assertNull($planned['slug']);
+        $this->assertFalse($planned['editable']);
+        $this->assertSame('Fitur belum dibangun.', $planned['reason']);
 
         // Papan peringkat Siswa sudah dibangun, jadi selnya aktif dan punya izin penegakan.
         $this->assertSame('active', $matrix['leaderboard_student']['status']);
