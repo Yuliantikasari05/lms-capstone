@@ -6,6 +6,7 @@ use Database\Factories\ClassSessionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** Sesi belajar online. Tabel: class_sessions (bukan "sessions", yang dipakai Laravel untuk login). */
@@ -54,6 +55,12 @@ class ClassSession extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class)->withTrashed();
+    }
+
+    /** Kehadiran peserta yang tercatat saat menekan "Gabung sesi". */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(SessionAttendance::class);
     }
 
     /** Tipe sesi mengikuti jenis kursus: akademik = Kelas, pelatihan = Pelatihan, webinar = Webinar. */

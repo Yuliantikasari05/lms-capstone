@@ -1,16 +1,18 @@
 import { ArrowLeft, BadgeCheck, CalendarDays, ChevronDown, Clock, FileText, MonitorPlay, Presentation, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { StudyChart, type StudyMonth } from '../../components/StudyChart'
+import { ErrorState, Spinner } from '../../components/ui/States'
 import { downloadCsv } from '../../lib/downloadCsv'
-import { TRAININGS } from './pelatihanData'
-import { WEBINARS } from './webinarData'
+import { useApiData } from '../../lib/useApiData'
+import { fetchKaryawanReport, type KaryawanReport, type KaryawanReportRow } from './api'
 
-/*
- * DATA CONTOH (statis) yang belum ada di halaman lain: jam belajar 11 bulan sebelum bulan ini.
- * Angka lain dihitung dari data Pelatihan (pelatihanData) dan Webinar (webinarData).
- */
-const PAST_MONTH_HOURS = [4, 6, 5, 8, 7, 9, 10, 12, 11, 14, 15]
+interface Row extends KaryawanReportRow {
+  tasksDone: number
+  tasksTotal: number
+  averageScore: number | null
+  studyMinutes: number
+}
 
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
 const monthShort = new Intl.DateTimeFormat('id-ID', { month: 'short' })
@@ -24,45 +26,56 @@ function formatMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)} Jam${rest ? ` ${rest} Menit` : ''}`
 }
 
-/** Semua angka laporan, dihitung dari pelatihan dan webinar yang sudah dibayar. */
-function buildReport() {
-  const trainings = TRAININGS.filter((training) => training.purchased)
-  const scores = trainings.flatMap((training) => (training.averageScore === undefined ? [] : [training.averageScore]))
-  const studyMinutes = trainings.reduce((sum, training) => sum + training.studyMinutes, 0)
-  const today = new Date()
-  const hours = [...PAST_MONTH_HOURS, Math.round(studyMinutes / 60)]
-  const months: StudyMonth[] = hours.map((value, index) => ({
-    date: new Date(today.getFullYear(), today.getMonth() - (hours.length - 1 - index), 1),
-    hours: value,
+function toRow(row: KaryawanReportRow): Row {
+  return {
+    ...row,
+    tasksDone: row.tasks_done,
+    tasksTotal: row.tasks_total,
+    averageScore: row.average_score,
+    studyMinutes: row.study_minutes,
+  }
+}
+
+/** Semua angka laporan berasal dari API (bukan data contoh). */
+function buildReport(data: KaryawanReport) {
+  const months: StudyMonth[] = data.months.map((month) => ({
+    date: new Date(`${month.month}-01T00:00:00`),
+    hours: month.hours,
   }))
 
   return {
-    trainings,
-    trainingsDone: trainings.filter((training) => training.progress === 100).length,
-    trainingsActive: trainings.filter((training) => training.progress < 100).length,
-    webinarsJoined: WEBINARS.filter((webinar) => webinar.purchased).length,
-    webinarsTotal: WEBINARS.length,
-    averageScore: scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null,
+    trainings: data.trainings.map(toRow),
+    trainingsDone: data.trainings_done,
+    trainingsTotal: data.trainings_total,
+    webinarsJoined: data.webinars_joined,
+    webinarsTotal: data.webinars_total,
+    averageScore: data.average_score,
     months,
   }
 }
 
-const REPORT = buildReport()
-const averageLabel = REPORT.averageScore === null ? '—' : numberFormat.format(REPORT.averageScore)
-
 export default function KaryawanLaporan() {
-  const [monthIndex, setMonthIndex] = useState(REPORT.months.length - 1)
-  const month = REPORT.months[monthIndex]
-  const lastDay = new Date(month.date.getFullYear(), month.date.getMonth() + 1, 0)
-  const periodRange = `1 - ${lastDay.getDate()} ${monthShort.format(lastDay)} ${lastDay.getFullYear()}`
+  const [month, setMonth] = useState<string | undefined>(undefined)
+  const report = useApiData(() => fetchKaryawanReport(month), [month])
+  const data = report.data
+  const REPORT = useMemo(() => (data ? buildReport(data) : null), [data])
+
+  const monthIndex = data ? Math.max(0, data.months.findIndex((item) => item.month === data.month)) : 0
+  const currentMonth = REPORT?.months[monthIndex]
+  const lastDay = currentMonth ? new Date(currentMonth.date.getFullYear(), currentMonth.date.getMonth() + 1, 0) : null
+  const periodRange = currentMonth && lastDay
+    ? `1 - ${lastDay.getDate()} ${monthShort.format(lastDay)} ${lastDay.getFullYear()}`
+    : '—'
+  const averageLabel = REPORT?.averageScore == null ? '—' : numberFormat.format(REPORT.averageScore)
 
   const downloadReport = () => {
+    if (!REPORT || !currentMonth) return
     downloadCsv(
       [
-        ['Laporan Aktivitas', monthYear.format(month.date)],
-        ['Total Belajar (jam)', month.hours],
-        ['Pelatihan Selesai', `${REPORT.trainingsDone}/${REPORT.trainings.length}`],
-        ['Total Pelatihan Aktif', REPORT.trainingsActive],
+        ['Laporan Aktivitas', data ? data.month_label : ''],
+        ['Total Belajar (jam)', currentMonth.hours],
+        ['Pelatihan Selesai', `${REPORT.trainingsDone}/${REPORT.trainingsTotal}`],
+        ['Total Pelatihan Aktif', Math.max(0, REPORT.trainingsTotal - REPORT.trainingsDone)],
         ['Webinar Diikuti', `${REPORT.webinarsJoined}/${REPORT.webinarsTotal}`],
         ['Rata-rata Nilai', averageLabel],
         [],
@@ -71,11 +84,11 @@ export default function KaryawanLaporan() {
           training.title,
           training.progress,
           `${training.tasksDone}/${training.tasksTotal}`,
-          training.averageScore === undefined ? '-' : numberFormat.format(training.averageScore),
+          training.averageScore === null ? '-' : numberFormat.format(training.averageScore),
           formatMinutes(training.studyMinutes),
         ]),
       ],
-      `laporan-aktivitas-${month.date.getFullYear()}-${String(month.date.getMonth() + 1).padStart(2, '0')}.csv`,
+      `laporan-aktivitas-${currentMonth.date.getFullYear()}-${String(currentMonth.date.getMonth() + 1).padStart(2, '0')}.csv`,
     )
   }
 
@@ -89,22 +102,29 @@ export default function KaryawanLaporan() {
         <h1 className="mt-1 text-5xl font-bold text-slate-900">Laporan Aktivitas</h1>
         <p className="mt-2 text-slate-800">Pantau perkembangan aktivitasmu secara menyeluruh</p>
 
-        <h2 className="mt-9 px-6 text-lg font-semibold text-slate-900">Ringkasan</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard Icon={Clock} iconClass="bg-orange-50 text-orange-500" label="Total Belajar" value={`${month.hours} jam`} />
-          <StatCard
-            Icon={Presentation}
-            iconClass="text-slate-900"
-            label="Pelatihan Selesai"
-            value={`${REPORT.trainingsDone}/${REPORT.trainings.length}`}
-            progress={REPORT.trainings.length ? REPORT.trainingsDone / REPORT.trainings.length : 0}
-          />
-          <StatCard Icon={MonitorPlay} iconClass="text-slate-900" label="Webinar Diikuti" value={`${REPORT.webinarsJoined}/${REPORT.webinarsTotal}`} />
-          <StatCard Icon={BadgeCheck} iconClass="bg-emerald-50 text-emerald-600" label="Rata-rata Nilai" value={averageLabel} />
-        </div>
+        {report.loading && !data && <Spinner label="Memuat laporan…" />}
+        {report.error && <ErrorState error={report.error} onRetry={report.reload} />}
 
-        <StudyChart months={REPORT.months} yMax={30} />
-        <TrainingTable />
+        {data && REPORT && currentMonth && (
+          <>
+            <h2 className="mt-9 px-6 text-lg font-semibold text-slate-900">Ringkasan</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard Icon={Clock} iconClass="bg-orange-50 text-orange-500" label="Total Belajar" value={`${currentMonth.hours} jam`} />
+              <StatCard
+                Icon={Presentation}
+                iconClass="text-slate-900"
+                label="Pelatihan Selesai"
+                value={`${REPORT.trainingsDone}/${REPORT.trainingsTotal}`}
+                progress={REPORT.trainingsTotal ? REPORT.trainingsDone / REPORT.trainingsTotal : 0}
+              />
+              <StatCard Icon={MonitorPlay} iconClass="text-slate-900" label="Webinar Diikuti" value={`${REPORT.webinarsJoined}/${REPORT.webinarsTotal}`} />
+              <StatCard Icon={BadgeCheck} iconClass="bg-emerald-50 text-emerald-600" label="Rata-rata Nilai" value={averageLabel} />
+            </div>
+
+            <StudyChart months={REPORT.months} yMax={30} />
+            <TrainingTable trainings={REPORT.trainings} />
+          </>
+        )}
       </div>
 
       <aside className="space-y-4">
@@ -112,16 +132,20 @@ export default function KaryawanLaporan() {
           <CalendarDays className="h-7 w-7 text-slate-800" strokeWidth={1.5} aria-hidden />
           <span className="flex-1">
             <span className="block text-sm text-slate-500">Periode</span>
-            <span className="text-slate-900">{monthYear.format(month.date)}</span>
+            <span className="text-slate-900">{currentMonth ? monthYear.format(currentMonth.date) : '—'}</span>
           </span>
           <ChevronDown className="h-5 w-5 text-slate-700" aria-hidden />
           <select
             value={monthIndex}
-            onChange={(event) => setMonthIndex(Number(event.target.value))}
+            onChange={(event) => {
+              const index = Number(event.target.value)
+              setMonth(data?.months[index]?.month)
+            }}
             className="absolute inset-0 cursor-pointer opacity-0"
             aria-label="Pilih periode laporan"
+            disabled={!data}
           >
-            {REPORT.months.map((item, index) => (
+            {(REPORT?.months ?? []).map((item, index) => (
               <option key={item.date.toISOString()} value={index}>
                 {monthYear.format(item.date)}
               </option>
@@ -134,8 +158,8 @@ export default function KaryawanLaporan() {
           <dl className="mt-3">
             {[
               ['Periode', periodRange],
-              ['Total Pelatihan Aktif', `${REPORT.trainingsActive} pelatihan`],
-              ['Webinar Diikuti', `${REPORT.webinarsJoined} webinar`],
+              ['Total Pelatihan Aktif', `${REPORT ? Math.max(0, REPORT.trainingsTotal - REPORT.trainingsDone) : 0} pelatihan`],
+              ['Webinar Diikuti', `${REPORT?.webinarsJoined ?? 0} webinar`],
               ['Rata-rata Nilai', averageLabel],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 border-b border-slate-200 px-10 py-3">
@@ -182,7 +206,7 @@ function StatCard({
   )
 }
 
-function TrainingTable() {
+function TrainingTable({ trainings }: { trainings: Row[] }) {
   return (
     <section className="mt-6 rounded-xl border border-slate-200 bg-white px-4 py-4">
       <h2 className="font-semibold text-slate-900">Performa per Modul</h2>
@@ -198,7 +222,7 @@ function TrainingTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 text-xs text-slate-900">
-            {REPORT.trainings.map((training, index) => (
+            {trainings.map((training, index) => (
               <tr key={training.id}>
                 <td className="px-2 py-1.5">
                   <span className="flex items-center gap-3 font-semibold">
@@ -218,11 +242,18 @@ function TrainingTable() {
                 </td>
                 <td className="px-4 py-1.5 text-center">{`${training.tasksDone} / ${training.tasksTotal}`}</td>
                 <td className="px-4 py-1.5 text-center text-base font-semibold text-emerald-600">
-                  {training.averageScore === undefined ? <span className="text-slate-400">—</span> : numberFormat.format(training.averageScore)}
+                  {training.averageScore === null ? <span className="text-slate-400">—</span> : numberFormat.format(training.averageScore)}
                 </td>
                 <td className="px-4 py-1.5 text-center font-semibold">{formatMinutes(training.studyMinutes)}</td>
               </tr>
             ))}
+            {trainings.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-4 text-center text-slate-500">
+                  Belum ada pelatihan yang diikuti.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

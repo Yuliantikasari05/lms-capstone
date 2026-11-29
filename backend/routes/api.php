@@ -55,6 +55,9 @@ Route::prefix('v1')->group(function () {
             // Lembaga Bimbingan swa-layan (dashboard, siswa, voucher, harga, profil, laporan): lihat routes/api/lembaga.php
             require __DIR__.'/api/lembaga.php';
 
+            // Modul belajar Karyawan (pelatihan, webinar, laporan, sertifikat): lihat routes/api/karyawan.php
+            require __DIR__.'/api/karyawan.php';
+
             // Pengaturan Admin: Role dan Akses (matriks izin): lihat routes/api/settings.php
             require __DIR__.'/api/settings.php';
         });

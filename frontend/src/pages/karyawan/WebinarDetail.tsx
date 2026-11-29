@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { EmptyState } from '../../components/ui/States'
+import { Modal } from '../../components/ui/Modal'
+import { Notice } from '../../components/ui/Notice'
+import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
+import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
+import { toApiError } from '../../lib/api'
+import { useApiData } from '../../lib/useApiData'
+import { enrollKaryawanCourse, fetchKaryawanCourse, requestKaryawanCertificate } from './api'
 import { AskQuestionButton, BackLink, CourseHero, MaterialRow, ModuleRow, ModuleStats } from './detailParts'
-import { WEBINARS } from './webinarData'
+import { toWebinarDetail } from './webinarData'
 
 type Tab = 'kurikulum' | 'modul'
 
@@ -17,9 +23,23 @@ const LIST_PATH = '/karyawan/webinars'
 export default function KaryawanWebinarDetail() {
   const { webinarId } = useParams()
   const [tab, setTab] = useState<Tab>('kurikulum')
-  const webinar = WEBINARS.find((item) => String(item.id) === webinarId)
+  const [busy, setBusy] = useState(false)
+  const [discussionOpen, setDiscussionOpen] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const course = useApiData(() => fetchKaryawanCourse(webinarId ?? ''), [webinarId])
 
-  if (!webinar) {
+  if (course.loading && !course.data) return <Spinner label="Memuat webinar…" />
+  if (course.error) {
+    return (
+      <>
+        <BackLink to={LIST_PATH} />
+        <div className="mt-6">
+          <ErrorState error={course.error} onRetry={course.reload} />
+        </div>
+      </>
+    )
+  }
+  if (!course.data) {
     return (
       <>
         <BackLink to={LIST_PATH} />
@@ -30,7 +50,39 @@ export default function KaryawanWebinarDetail() {
     )
   }
 
+  const detail = course.data
+  const webinar = toWebinarDetail(detail)
   const hours = (Date.parse(webinar.end) - Date.parse(webinar.start)) / 3_600_000
+
+  async function buy() {
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      await enrollKaryawanCourse(detail.id)
+      setNotice({ tone: 'success', text: 'Pembayaran simulasi berhasil. Materi dan sesi sudah terbuka.' })
+      course.reload()
+    } catch (error) {
+      setNotice({ tone: 'error', text: toApiError(error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function requestCertificate() {
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      await requestKaryawanCertificate(detail.id)
+      setNotice({ tone: 'success', text: 'Pengajuan sertifikat terkirim. Admin akan mereview pengajuan Anda.' })
+      course.reload()
+    } catch (error) {
+      setNotice({ tone: 'error', text: toApiError(error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <>
@@ -45,7 +97,20 @@ export default function KaryawanWebinarDetail() {
         purchased={webinar.purchased}
         certificateEligible={webinar.certificateEligible}
         price={webinar.price}
+        onPurchase={() => void buy()}
+        purchasing={busy}
+        onRequestCertificate={() => void requestCertificate()}
+        requestingCertificate={busy}
+        certificateStatus={detail.certificate.status}
       />
+
+      {notice && (
+        <div className="mt-6">
+          <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Notice>
+        </div>
+      )}
 
       <div className="mt-8 flex border-b border-slate-800" role="tablist" aria-label="Isi webinar">
         {TABS.map(({ key, label }) => (
@@ -68,6 +133,7 @@ export default function KaryawanWebinarDetail() {
         {tab === 'kurikulum' ? (
           <div className="rounded-2xl border border-slate-300 bg-white p-5">
             <ul className="space-y-5">
+              {webinar.modules.length === 0 && <li className="py-6 text-center text-slate-500">Modul belum tersedia.</li>}
               {webinar.modules.map((module) => (
                 <ModuleRow key={module.id} module={module} />
               ))}
@@ -77,6 +143,7 @@ export default function KaryawanWebinarDetail() {
           <div className="min-w-0">
             <h2 className="px-6 text-xl font-bold text-slate-900">Materi Pendukung</h2>
             <ul className="mt-2 space-y-4">
+              {webinar.materials.length === 0 && <li className="px-6 text-slate-500">Belum ada materi.</li>}
               {webinar.materials.map((material) => (
                 <MaterialRow key={material.id} material={material} locked={!webinar.purchased} />
               ))}
@@ -86,11 +153,21 @@ export default function KaryawanWebinarDetail() {
 
         <div className="space-y-8">
           {tab === 'modul' && webinar.purchased && (
-            <AskQuestionButton className="ml-auto" />
+            <AskQuestionButton className="ml-auto" onClick={() => setDiscussionOpen(true)} />
           )}
-          <ModuleStats total={webinar.modules.length} />
+          <ModuleStats total={webinar.modulesCount} />
         </div>
       </div>
+
+      <Modal
+        open={discussionOpen}
+        title="Diskusi Webinar"
+        description={webinar.title}
+        onClose={() => setDiscussionOpen(false)}
+        size="lg"
+      >
+        <CourseDiscussions courseId={detail.id} />
+      </Modal>
     </>
   )
 }

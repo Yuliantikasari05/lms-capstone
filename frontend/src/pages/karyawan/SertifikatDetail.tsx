@@ -1,19 +1,33 @@
 import { useParams } from 'react-router-dom'
-import { useAuth } from '../../auth/AuthContext'
-import { EmptyState } from '../../components/ui/States'
+import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
+import { useApiData } from '../../lib/useApiData'
+import { fetchKaryawanCertificate } from './api'
 import { BackLink } from './detailParts'
-import { CERTIFICATES, formatLongDate } from './sertifikatData'
+import { formatLongDate, toCertificate } from './sertifikatData'
 
 const LIST_PATH = '/karyawan/certificates'
 
-/** Tampilan sertifikat (/karyawan/certificates/:certificateId). Nama penerima dari akun yang login. */
+/** Tampilan sertifikat (/karyawan/certificates/:certificateId). Hanya sertifikat yang disetujui. */
 export default function KaryawanSertifikatDetail() {
   const { certificateId } = useParams()
-  const { user } = useAuth()
-  // Hanya sertifikat yang sudah disetujui Admin yang bisa dibuka.
-  const certificate = CERTIFICATES.find((item) => String(item.id) === certificateId && item.status === 'disetujui')
+  const data = useApiData(() => fetchKaryawanCertificate(certificateId ?? ''), [certificateId])
 
-  if (!certificate) {
+  if (data.loading && !data.data) return <Spinner label="Memuat sertifikat…" />
+
+  if (data.error) {
+    return (
+      <>
+        <BackLink to={LIST_PATH} />
+        <div className="mt-6">
+          <ErrorState error={data.error} onRetry={data.reload} />
+        </div>
+      </>
+    )
+  }
+
+  const certificate = data.data ? toCertificate(data.data) : null
+
+  if (!certificate || certificate.status !== 'disetujui') {
     return (
       <>
         <BackLink to={LIST_PATH} />
@@ -30,9 +44,9 @@ export default function KaryawanSertifikatDetail() {
       <article className="mx-auto mt-4 max-w-5xl rounded-2xl bg-white px-6 py-10 text-center shadow-lg sm:px-16 sm:py-14">
         <h1 className="font-serif text-5xl text-blue-600 sm:text-7xl">SERTIFIKAT</h1>
         <p className="mt-3 text-xl font-bold text-slate-600 sm:text-2xl">KELULUSAN</p>
-        <p className="mt-3 text-lg font-light text-slate-500 sm:text-2xl">{certificate.number}</p>
+        <p className="mt-3 text-lg font-light text-slate-500 sm:text-2xl">{certificate.number ?? '—'}</p>
         <p className="mt-3 text-lg text-slate-900 sm:text-2xl">Dengan bangga diberikan kepada:</p>
-        <p className="mt-4 border-b border-indigo-500 pb-3 text-4xl font-bold text-blue-600 sm:text-6xl">{user?.name}</p>
+        <p className="mt-4 border-b border-indigo-500 pb-3 text-4xl font-bold text-blue-600 sm:text-6xl">{data.data?.recipient_name}</p>
         <p className="mt-4 text-lg text-slate-900 sm:text-xl">sebagai</p>
         <p className="mt-1 text-2xl font-bold text-slate-600 sm:text-3xl">PESERTA</p>
         <p className="mx-auto mt-6 max-w-3xl text-sm text-slate-900 sm:text-base">
@@ -51,14 +65,14 @@ export default function KaryawanSertifikatDetail() {
   )
 }
 
-/** Nama penanda tangan. Goresan tanda tangan hanya contoh; tanda tangan asli nanti berupa gambar. */
-function Signatory({ name, role, path }: { name: string; role: string; path: string }) {
+/** Nama penanda tangan. Goresan tanda tangan mengikuti desain halaman sertifikat. */
+function Signatory({ name, role, path }: { name: string | null; role: string; path: string }) {
   return (
     <div className="mx-auto">
       <svg viewBox="0 0 136 56" className="mx-auto h-16 w-40 text-slate-900" aria-hidden>
         <path d={path} fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <p className="mt-1 text-lg font-bold text-slate-600">{name}</p>
+      <p className="mt-1 text-lg font-bold text-slate-600">{name ?? '—'}</p>
       <p className="mt-2 text-slate-500">{role}</p>
     </div>
   )

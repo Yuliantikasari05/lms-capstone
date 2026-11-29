@@ -27,7 +27,7 @@ class StudentAssignmentController extends Controller
     public function index(Request $request, StudentLearningService $learning): JsonResponse
     {
         $student = $request->user();
-        abort_unless($student->hasRole(Role::SISWA), 403, 'Halaman ini hanya untuk Siswa.');
+        abort_unless($student->hasRole([Role::SISWA, Role::KARYAWAN]), 403, 'Halaman ini hanya untuk peserta kursus.');
 
         $assignments = $learning->availableAssignments($student)
             ->orderByDesc('due_at')
@@ -58,7 +58,7 @@ class StudentAssignmentController extends Controller
     public function show(Request $request, Assignment $assignment, StudentLearningService $learning): JsonResponse
     {
         $student = $request->user();
-        abort_unless($student->hasRole(Role::SISWA), 403, 'Halaman ini hanya untuk Siswa.');
+        abort_unless($student->hasRole([Role::SISWA, Role::KARYAWAN]), 403, 'Halaman ini hanya untuk peserta kursus.');
 
         abort_unless(
             $learning->availableAssignments($student)->whereKey($assignment->id)->exists(),
@@ -124,7 +124,7 @@ class StudentAssignmentController extends Controller
     public function submit(Request $request, Assignment $assignment, StudentLearningService $learning, XpService $xp): JsonResponse
     {
         $student = $request->user();
-        abort_unless($student->hasRole(Role::SISWA), 403, 'Halaman ini hanya untuk Siswa.');
+        abort_unless($student->hasRole([Role::SISWA, Role::KARYAWAN]), 403, 'Halaman ini hanya untuk peserta kursus.');
 
         abort_unless(
             $learning->availableAssignments($student)->whereKey($assignment->id)->exists(),
@@ -132,7 +132,7 @@ class StudentAssignmentController extends Controller
             'Tugas ini tidak tersedia untuk Anda.',
         );
 
-        $assignment->load('questions');
+        $assignment->load('questions', 'course');
         $now = now();
 
         if ($assignment->starts_at !== null && $now->lt($assignment->starts_at)) {
@@ -223,7 +223,10 @@ class StudentAssignmentController extends Controller
             return $submission;
         });
 
-        if (in_array($assignment->kind, [Assignment::KIND_TASK, Assignment::KIND_QUIZ], true) && $assignment->xp_points > 0) {
+        // XP hanya untuk kursus akademik/program lembaga (blueprint: XP bukan untuk Karyawan).
+        if (in_array($assignment->kind, [Assignment::KIND_TASK, Assignment::KIND_QUIZ], true)
+            && $assignment->xp_points > 0
+            && $assignment->course?->allowsXp()) {
             // Idempoten: satu tugas hanya memberi XP sekali.
             $xp->award($student, (int) $assignment->xp_points, XpService::SOURCE_TASK, $assignment->id, 'Mengumpulkan '.$assignment->kindLabel().': '.$assignment->title);
         }

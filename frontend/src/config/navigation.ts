@@ -56,6 +56,7 @@ export const ROLE_CONFIG: Record<RoleSlug, RoleConfig> = {
       { key: 'dashboard', label: 'Dashboard', path: '', icon: LayoutDashboard },
       { key: 'users', label: 'Manajemen User', path: 'users', icon: Users },
       { key: 'courses', label: 'Manajemen Kursus', path: 'courses', icon: BookOpen, nested: true },
+      { key: 'certificates', label: 'Sertifikat', path: 'certificates', icon: Award },
       { key: 'coupons', label: 'Manajemen Kupon', path: 'coupons', icon: Ticket },
       { key: 'gamification', label: 'Gamifikasi', path: 'gamification', icon: Trophy },
       { key: 'institutions', label: 'Lembaga Bimbingan', path: 'institutions', icon: Building2 },

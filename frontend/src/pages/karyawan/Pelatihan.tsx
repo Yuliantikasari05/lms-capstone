@@ -1,7 +1,12 @@
-import { ArrowLeft, BookOpen, ChevronRight, Clock, Filter as FilterIcon, Search, Star, User } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, Clock, Filter as FilterIcon, Loader2, Search, Star, User } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { TRAININGS, formatRating, type Training } from './pelatihanData'
+import { Link, useNavigate } from 'react-router-dom'
+import { Notice } from '../../components/ui/Notice'
+import { ErrorState, Spinner } from '../../components/ui/States'
+import { toApiError } from '../../lib/api'
+import { useApiData } from '../../lib/useApiData'
+import { enrollKaryawanCourse, fetchKaryawanCatalog } from './api'
+import { formatRating, toTraining, type Training } from './pelatihanData'
 
 type Filter = 'all' | 'running' | 'done' | 'newest'
 
@@ -26,11 +31,33 @@ function applyFilter(trainings: Training[], filter: Filter): Training[] {
 }
 
 export default function KaryawanPelatihan() {
+  const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
+  const [purchasing, setPurchasing] = useState<number | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const catalog = useApiData(() => fetchKaryawanCatalog('training'), [])
 
   const keyword = query.trim().toLowerCase()
-  const trainings = applyFilter(TRAININGS, filter).filter((training) => training.title.toLowerCase().includes(keyword))
+  const trainings = applyFilter((catalog.data ?? []).map(toTraining), filter).filter((training) =>
+    training.title.toLowerCase().includes(keyword),
+  )
+
+  async function buy(training: Training) {
+    if (purchasing !== null) return
+    setPurchasing(training.id)
+    setNotice(null)
+    try {
+      await enrollKaryawanCourse(training.id)
+      setNotice({ tone: 'success', text: `${training.title} berhasil dibeli. Materi sudah terbuka.` })
+      catalog.reload()
+      navigate(`/karyawan/trainings/${training.id}`)
+    } catch (error) {
+      setNotice({ tone: 'error', text: toApiError(error).message })
+    } finally {
+      setPurchasing(null)
+    }
+  }
 
   return (
     <>
@@ -74,12 +101,30 @@ export default function KaryawanPelatihan() {
         ))}
       </div>
 
-      {trainings.length === 0 ? (
+      {notice && (
+        <div className="mt-6">
+          <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Notice>
+        </div>
+      )}
+
+      {catalog.loading && !catalog.data && <Spinner label="Memuat pelatihan…" />}
+      {catalog.error && <ErrorState error={catalog.error} onRetry={catalog.reload} />}
+
+      {catalog.data && trainings.length === 0 && (
         <p className="mt-8 rounded-3xl bg-white px-6 py-12 text-center text-slate-500 shadow-md">Tidak ada pelatihan yang cocok.</p>
-      ) : (
+      )}
+
+      {catalog.data && trainings.length > 0 && (
         <div className="mt-8 grid gap-7 md:grid-cols-2 xl:grid-cols-3">
           {trainings.map((training) => (
-            <TrainingCard key={training.id} training={training} />
+            <TrainingCard
+              key={training.id}
+              training={training}
+              purchasing={purchasing === training.id}
+              onBuy={() => void buy(training)}
+            />
           ))}
         </div>
       )}
@@ -87,11 +132,11 @@ export default function KaryawanPelatihan() {
   )
 }
 
-function TrainingCard({ training }: { training: Training }) {
+function TrainingCard({ training, purchasing, onBuy }: { training: Training; purchasing: boolean; onBuy: () => void }) {
   return (
     <article className="relative flex flex-col rounded-3xl bg-white p-8 shadow-md transition-shadow hover:shadow-lg">
       <div className="relative h-48 bg-[#0085FF] text-xs text-white">
-        <span className="absolute left-5 top-4 rounded-full bg-white/40 px-4 py-1 font-bold">{training.modules.length} modul</span>
+        <span className="absolute left-5 top-4 rounded-full bg-white/40 px-4 py-1 font-bold">{training.modulesCount} modul</span>
         {!training.purchased && (
           <span className="absolute bottom-4 left-5 rounded-full bg-white/40 px-4 py-1">Rp. {training.price.toLocaleString('id-ID')}</span>
         )}
@@ -108,12 +153,15 @@ function TrainingCard({ training }: { training: Training }) {
           </Link>
         </h2>
         {!training.purchased && (
-          <Link
-            to="/karyawan/payments"
-            className="relative z-10 shrink-0 rounded-full border border-[#0085FF] px-6 py-1 text-[10px] text-[#0085FF] hover:bg-blue-50"
+          <button
+            type="button"
+            onClick={onBuy}
+            disabled={purchasing}
+            className="relative z-10 flex shrink-0 items-center gap-1 rounded-full border border-[#0085FF] px-6 py-1 text-[10px] text-[#0085FF] hover:bg-blue-50 disabled:opacity-60"
           >
+            {purchasing && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
             Bayar
-          </Link>
+          </button>
         )}
       </div>
       <p className="mt-2 flex-1 border-b border-slate-200 pb-5 italic text-slate-500">{training.description}</p>
@@ -121,7 +169,7 @@ function TrainingCard({ training }: { training: Training }) {
       <div className="mt-4 flex items-center gap-5 text-xs italic text-slate-500">
         <span className="flex items-center gap-2">
           <BookOpen className="h-4 w-4 text-slate-400" aria-hidden />
-          {training.modules.length} modul
+          {training.modulesCount} modul
         </span>
         <span className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-slate-500" aria-hidden />
@@ -163,12 +211,14 @@ function TrainingCard({ training }: { training: Training }) {
         </span>
         <span className="min-w-0 flex-1 truncate italic uppercase text-slate-500">{training.mentor}</span>
         {!training.purchased && (
-          <Link
-            to={`/karyawan/trainings/${training.id}`}
-            className="relative z-10 shrink-0 rounded-full bg-[#0085FF] px-5 py-3 font-bold text-white hover:bg-blue-600"
+          <button
+            type="button"
+            onClick={onBuy}
+            disabled={purchasing}
+            className="relative z-10 shrink-0 rounded-full bg-[#0085FF] px-5 py-3 font-bold text-white hover:bg-blue-600 disabled:bg-blue-400"
           >
             Enroll Now
-          </Link>
+          </button>
         )}
       </div>
     </article>

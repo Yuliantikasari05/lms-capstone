@@ -133,7 +133,9 @@ final class Catalog
             self::act('curriculum', 'exam_review', 'Review Soal Ujian', 'Menyetujui atau menolak pengajuan soal ujian dari Mentor (FR-11).', [
                 'read' => ['assignments.review', $A], 'update' => ['assignments.review', $A],
             ]),
-            self::planned('curriculum', 'certification', 'Sertifikasi Karyawan', 'Memproses pengajuan sertifikasi Karyawan (FR-12).', [self::ADMIN => ['read', 'update']], $planned),
+            self::act('curriculum', 'certification', 'Sertifikasi Karyawan', 'Memeriksa pengajuan sertifikat Karyawan lalu menerbitkan atau menolaknya (FR-12).', [
+                'read' => ['certificates.review', $A], 'update' => ['certificates.review', $A],
+            ]),
 
             // ------------------------------------------------------------------ Mentor: siswa, tugas, ujian
             self::planned('students', 'mentor_students', 'Siswa yang Diampu', 'Melihat profil dan progres belajar siswa/karyawan yang diampu (FR-32).', [self::MENTOR => ['read']], $planned),
@@ -172,12 +174,31 @@ final class Catalog
                 'read' => ['leaderboard.view', [self::SISWA]],
             ], own: [self::SISWA]),
 
-            // ------------------------------------------------------------------ Karyawan (belum dibangun)
-            self::planned('learning', 'karyawan_classes', 'Kelas dan Materi Karyawan', 'Melihat pelatihan/webinar yang diikuti dan materinya (FR-44).', [self::KARYAWAN => ['read']], $planned),
-            self::planned('assessment', 'karyawan_assignments', 'Tugas dan Evaluasi Karyawan', 'Mengerjakan evaluasi pelatihan dan melihat nilai (FR-48).', [self::KARYAWAN => ['create', 'read']], $planned),
-            self::planned('learning', 'karyawan_report', 'Laporan Belajar Karyawan', 'Melihat laporan hasil belajar pelatihan (FR-47).', [self::KARYAWAN => ['read']], $planned),
-            self::planned('payment', 'payment', 'Pembayaran Kelas', 'Membayar kelas atau webinar yang akan diikuti (FR-40, FR-45).', [self::SISWA => ['create'], self::KARYAWAN => ['create']], $planned),
-            self::planned('payment', 'certificate_request', 'Pengajuan Sertifikat', 'Mengajukan sertifikasi dari pelatihan atau webinar (FR-46).', [self::KARYAWAN => ['create', 'read']], $planned),
+            // ------------------------------------------------------------------ Karyawan (pelatihan dan webinar, hanya data milik sendiri)
+            self::act('learning', 'karyawan_classes', 'Kelas dan Materi Karyawan', 'Melihat pelatihan/webinar yang diikuti dan materinya (FR-44).', [
+                'read' => ['karyawan.learning.view', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::act('learning', 'karyawan_progress', 'Progres Materi dan Waktu Belajar Karyawan', 'Menandai materi selesai dan mencatat waktu belajar pelatihan (FR-39, FR-42).', [
+                'update' => ['karyawan.learning.progress', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::act('learning', 'karyawan_attendance', 'Kehadiran Sesi Pelatihan', 'Bergabung ke sesi pelatihan/webinar dan mencatat kehadiran (aturan 2 Nov 2026).', [
+                'create' => ['karyawan.sessions.join', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::act('assessment', 'karyawan_assignments', 'Tugas dan Evaluasi Karyawan', 'Mengerjakan evaluasi pelatihan dan melihat nilai (FR-48).', [
+                'create' => ['karyawan.assignments.submit', [self::KARYAWAN]],
+                'read' => ['karyawan.assignments.submit', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::act('learning', 'karyawan_report', 'Laporan Belajar Karyawan', 'Melihat laporan hasil belajar pelatihan (FR-47).', [
+                'read' => ['karyawan.reports.view', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::act('payment', 'karyawan_payment', 'Mengikuti Pelatihan dan Webinar', 'Membeli (simulasi) pelatihan atau webinar agar materinya terbuka (FR-40, FR-45).', [
+                'create' => ['karyawan.enroll', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
+            self::planned('payment', 'payment', 'Pembayaran Kelas', 'Membayar kelas atau webinar yang akan diikuti (FR-40, FR-45).', [self::SISWA => ['create']], $planned),
+            self::act('payment', 'certificate_request', 'Pengajuan Sertifikat', 'Mengajukan sertifikasi dari pelatihan atau webinar (FR-46).', [
+                'create' => ['karyawan.certificates.request', [self::KARYAWAN]],
+                'read' => ['karyawan.certificates.request', [self::KARYAWAN]],
+            ], own: [self::KARYAWAN]),
 
             // ------------------------------------------------------------------ Kupon (Admin; dapat didelegasikan ke role khusus)
             self::act('coupons', 'coupons', 'Data Kupon', 'Membuat, melihat, ubah, dan hapus kupon diskon Admin.', [

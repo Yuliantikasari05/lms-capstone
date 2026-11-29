@@ -35,6 +35,14 @@ class RolePermissionSeeder extends Seeder
         'schedule.join' => 'Bergabung ke sesi bimbingan dan mencatat kehadiran (Siswa)',
         'reports.view' => 'Melihat laporan belajar sendiri (Siswa)',
         'leaderboard.view' => 'Melihat papan peringkat Siswa',
+        'karyawan.learning.view' => 'Melihat pelatihan/webinar yang diikuti (Karyawan)',
+        'karyawan.learning.progress' => 'Menandai materi selesai dan mencatat waktu belajar (Karyawan)',
+        'karyawan.sessions.join' => 'Bergabung ke sesi pelatihan dan mencatat kehadiran (Karyawan)',
+        'karyawan.assignments.submit' => 'Mengerjakan evaluasi pelatihan dan melihat nilai (Karyawan)',
+        'karyawan.reports.view' => 'Melihat laporan belajar pelatihan sendiri (Karyawan)',
+        'karyawan.enroll' => 'Membeli (simulasi) pelatihan atau webinar (Karyawan)',
+        'karyawan.certificates.request' => 'Mengajukan dan mengunduh sertifikat pelatihan (Karyawan)',
+        'certificates.review' => 'Memeriksa dan memutuskan pengajuan sertifikat Karyawan',
         'coupons.view' => 'Melihat daftar kupon',
         'coupons.create' => 'Membuat kupon',
         'coupons.update' => 'Mengubah kupon',
@@ -77,7 +85,7 @@ class RolePermissionSeeder extends Seeder
     public const MATRIX = [
         Role::ADMIN => ['users.view', 'users.create', 'users.update', 'users.delete', 'users.export', 'users.reset_password', 'audit.view', 'roles.view', 'dashboard.admin',
             'courses.view', 'courses.create', 'courses.update', 'courses.delete', 'courses.assign_mentor', 'content.manage', 'enrollments.manage',
-            'assignments.view', 'assignments.manage', 'assignments.grade', 'assignments.review',
+            'assignments.view', 'assignments.manage', 'assignments.grade', 'assignments.review', 'certificates.review',
             'coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete',
             'gamification.view', 'gamification.manage',
             'institutions.view', 'institutions.create', 'institutions.update', 'institutions.delete', 'institutions.payout',
@@ -88,7 +96,9 @@ class RolePermissionSeeder extends Seeder
         // Siswa: seluruh fitur belajar yang hanya mengakses data miliknya sendiri (enrollment aktif).
         Role::SISWA => ['dashboard.siswa', 'learning.view', 'learning.progress', 'assignments.submit',
             'schedule.view', 'schedule.join', 'reports.view', 'leaderboard.view'],
-        Role::KARYAWAN => ['dashboard.karyawan'],
+        // Karyawan: pelatihan/webinar sendiri, evaluasi, laporan, dan sertifikat (data milik sendiri).
+        Role::KARYAWAN => ['dashboard.karyawan', 'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request'],
         // Lembaga: membangun dan mengelola program pembelajaran opsional miliknya sendiri.
         Role::LEMBAGA => ['dashboard.lembaga', 'courses.view', 'courses.create', 'courses.update', 'content.manage',
             'lembaga.students.view', 'lembaga.vouchers.view', 'lembaga.vouchers.create', 'lembaga.vouchers.update', 'lembaga.vouchers.delete',
