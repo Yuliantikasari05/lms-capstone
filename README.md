@@ -119,6 +119,7 @@ php artisan db:seed --class=DemoAssignmentSeeder
 php artisan db:seed --class=DemoLearningSeeder   # data belajar Siswa (opsional)
 php artisan db:seed --class=DemoGamificationSeeder # level & XP contoh (opsional)
 php artisan db:seed --class=DemoInstitutionSeeder  # lembaga, program, penjualan, voucher, pencairan (opsional)
+php artisan db:seed --class=DemoKaryawanSeeder     # pelatihan, webinar, progres, sertifikat Karyawan (opsional)
 php artisan db:seed --class=DemoNotificationSeeder # notifikasi contoh Siswa, Mentor, Admin, dan Lembaga (opsional)
 ```
 
@@ -129,6 +130,7 @@ php artisan db:seed --class=DemoNotificationSeeder # notifikasi contoh Siswa, Me
 - `DemoLearningSeeder` melengkapi akun `adi.saputra@demo.test` (enrollment aktif, materi selesai, log belajar 6 bulan, hari aktif, kehadiran sesi lampau) sehingga Dashboard, Materi, Tugas, Jadwal, Papan Peringkat, dan Laporan siswa berisi data nyata. Rincian endpoint: `docs/api-belajar-siswa.md`.
 - `DemoGamificationSeeder` membuat level contoh hanya bila tabel `levels` masih kosong, lalu memberi XP contoh ke Siswa demo agar papan peringkat tidak kosong.
 - `DemoInstitutionSeeder` mengisi 3 lembaga demo (`bimbel.cerdas@demo.test`, `prima.edukasi@demo.test`, `bimbel.nusantara@demo.test`) beserta program, modul, materi, sesi, siswa, voucher, transaksi, dan pencairan. Harga program sudah diisi sehingga halaman **Jelajahi**, **Kelola Modul**, **Kelola Siswa**, dan **Voucher** role Lembaga langsung berisi data.
+- `DemoKaryawanSeeder` mengisi 13 pelatihan/webinar untuk `rudi.hartono@demo.test`: modul, sesi, evaluasi bernilai, enrollment, progres, kehadiran sesi lampau, log belajar, dan 5 sertifikat (2 disetujui, 1 menunggu review, 2 ditolak). Halaman Dashboard, Pelatihan, Webinar, Laporan, dan Sertifikat Karyawan langsung berisi data nyata. Rincian endpoint: `docs/api-karyawan.md`.
 - `DemoNotificationSeeder` mengisi lonceng dan halaman **Notifikasi** tiap peran dengan isi sesuai pekerjaannya: Siswa (`adi.saputra@demo.test`), Mentor (`rina.kusumawati@demo.test`), Lembaga (`prima.edukasi@demo.test`), dan setiap akun Admin. Notifikasi juga dibuat otomatis dari aktivitas nyata: pengumpulan tugas (Mentor), keputusan review ujian dan peserta baru (Admin), program baru dari Lembaga (Admin), peserta program lembaga (Lembaga), nilai tugas dan sesi baru (Siswa). Penerimanya ditentukan izin role dan kepemilikan kursus.
 - Keduanya hanya berjalan di lingkungan `local`/`testing` dan **tidak** dipanggil oleh `db:seed` biasa.
 - Materi demo memakai tautan (tanpa file) dan bertipe `video` bila punya durasi, `link` bila tidak, sesuai aturan API.

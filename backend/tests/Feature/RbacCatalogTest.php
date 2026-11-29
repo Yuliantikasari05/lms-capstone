@@ -79,6 +79,8 @@ class RbacCatalogTest extends TestCase
             'dashboard.mentor', 'dashboard.siswa', 'dashboard.karyawan', 'dashboard.lembaga',
             'learning.view', 'learning.progress', 'assignments.submit', 'schedule.view', 'schedule.join',
             'reports.view', 'leaderboard.view',
+            'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request',
             'lembaga.students.view', 'lembaga.vouchers.view', 'lembaga.vouchers.create', 'lembaga.vouchers.update', 'lembaga.vouchers.delete',
             'lembaga.pricing.view', 'lembaga.pricing.update', 'lembaga.profile.view', 'lembaga.profile.update', 'lembaga.report.view',
         ], $notForAdmin);
@@ -120,8 +122,11 @@ class RbacCatalogTest extends TestCase
             'dashboard.siswa', 'learning.view', 'learning.progress', 'assignments.submit',
             'schedule.view', 'schedule.join', 'reports.view', 'leaderboard.view',
         ], Catalog::assignable(Catalog::SISWA));
-        // Karyawan belum punya API fitur belajar, jadi hanya dashboard.
-        $this->assertSame(['dashboard.karyawan'], Catalog::assignable(Catalog::KARYAWAN));
+        // Karyawan: pelatihan/webinar, evaluasi, laporan, dan sertifikat yang hanya menyentuh data miliknya.
+        $this->assertEqualsCanonicalizing([
+            'dashboard.karyawan', 'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request',
+        ], Catalog::assignable(Catalog::KARYAWAN));
     }
 
     public function test_every_system_role_has_its_own_dashboard_as_a_required_permission(): void

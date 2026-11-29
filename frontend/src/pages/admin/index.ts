@@ -8,6 +8,7 @@ import AdminManajemenKupon from './ManajemenKupon'
 import AdminNotifikasi from './Notifikasi'
 import CoursesPage from './CoursesPage'
 import AdminPengaturan from './Pengaturan'
+import AdminSertifikat from './Sertifikat'
 import UsersPage from './UsersPage'
 
 /** Halaman untuk setiap menu Admin. Kunci = `key` menu di config/navigation.ts. */
@@ -15,6 +16,7 @@ export const adminPages: Record<string, ComponentType> = {
   dashboard: AdminDashboard,
   users: UsersPage,
   courses: CoursesPage,
+  certificates: AdminSertifikat,
   coupons: AdminManajemenKupon,
   gamification: AdminGamifikasi,
   institutions: AdminLembagaBimbingan,

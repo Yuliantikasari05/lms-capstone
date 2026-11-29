@@ -85,7 +85,7 @@ class CourseDiscussionReplyController extends Controller
     private function discussionHref(User $user, Course $course): string
     {
         if ($user->hasRole(Role::LEMBAGA)) {
-            return '/lembaga/modules';
+            return '/lembaga/modules/'.$course->id.'/sessions';
         }
 
         if ($user->hasRole(Role::MENTOR)) {
@@ -97,10 +97,10 @@ class CourseDiscussionReplyController extends Controller
         }
 
         if ($user->hasRole(Role::KARYAWAN)) {
-            return '/karyawan/notifications';
+            return '/karyawan/trainings/'.$course->id.'?tab=diskusi';
         }
 
-        return '/admin/courses';
+        return '/admin/courses/'.$course->id;
     }
 
     /** @return array{body: string} */

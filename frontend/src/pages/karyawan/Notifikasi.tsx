@@ -1,6 +1,6 @@
-import PlaceholderPage from '../shared/PlaceholderPage'
+import NotificationCenter from '../shared/NotificationCenter'
 
-/** Menu "Notifikasi" Karyawan. Fiturnya belum dibuat, sementara memakai halaman placeholder. */
+/** Menu "Notifikasi" Karyawan: data API milik akun yang login (termasuk balasan diskusi). */
 export default function KaryawanNotifikasi() {
-  return <PlaceholderPage title="Notifikasi" />
+  return <NotificationCenter />
 }
