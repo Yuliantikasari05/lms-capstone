@@ -3,7 +3,8 @@ import { type FormEvent, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { useApiData } from '../../lib/useApiData'
-import { fetchStudentLeaderboard } from './studentApi'
+import { leaderboardName } from './shared'
+import { fetchStudentLeaderboard, type StudentLeaderboardRow } from './studentApi'
 
 type Period = 'week' | 'month' | 'all'
 
@@ -53,6 +54,9 @@ export default function SiswaPapanPeringkat() {
   const rest = ranking.slice(3)
   const pageCount = Math.max(1, Math.ceil(rest.length / PAGE_SIZE))
   const rows = rest.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  /** Baris milik sendiri, ditampilkan di bawah podium bila tidak masuk 3 besar. */
+  const me = board.data?.me ?? null
+  const meOutsidePodium = me !== null && !podium.some((learner) => learner.user_id === me.user_id)
 
   const changePeriod = (next: Period) => {
     setPeriod(next)
@@ -61,12 +65,13 @@ export default function SiswaPapanPeringkat() {
     setNotFound(false)
   }
 
-  /** Enter / tombol Cari: pindah ke halaman tempat user berada lalu sorot barisnya. */
+  /** Enter / tombol Cari: pindah ke halaman tempat user berada lalu sorot barisnya.
+   *  Mencocokkan nama yang tampil (tersamar), supaya nama asli siswa lain tidak bisa ditebak lewat pencarian. */
   const onSearch = (event: FormEvent) => {
     event.preventDefault()
     const keyword = query.trim().toLowerCase()
     if (!keyword) return
-    const index = ranking.findIndex((learner) => learner.name.toLowerCase().includes(keyword))
+    const index = ranking.findIndex((learner) => leaderboardName(learner).toLowerCase().includes(keyword))
     setNotFound(index === -1)
     if (index === -1) {
       setHighlightId(null)
@@ -134,7 +139,10 @@ export default function SiswaPapanPeringkat() {
                       #{learner.rank}
                     </span>
                   </div>
-                  <p className="mt-8 text-2xl font-semibold text-slate-900 sm:text-3xl">{learner.name}</p>
+                  <p className="mt-8 text-2xl font-semibold text-slate-900 sm:text-3xl">
+                    {leaderboardName(learner)}
+                    {learner.is_me && <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 align-middle text-xs font-normal text-blue-700">Anda</span>}
+                  </p>
                   <p className={`mt-2 ${style.xp}`}>{formatXp(learner.xp)}</p>
                 </li>
               )
@@ -147,7 +155,15 @@ export default function SiswaPapanPeringkat() {
             </p>
           )}
 
-          <section className="mt-14 overflow-hidden rounded-2xl border border-slate-300 bg-white">
+          {meOutsidePodium && me && (
+            <section aria-label="Peringkat Anda" className="mt-14 rounded-2xl border border-blue-300 bg-blue-50">
+              <div className="flex items-center gap-4 px-5 py-6 sm:gap-7 sm:px-9">
+                <LearnerRowContent learner={me} />
+              </div>
+            </section>
+          )}
+
+          <section className={`${meOutsidePodium ? 'mt-8' : 'mt-14'} overflow-hidden rounded-2xl border border-slate-300 bg-white`}>
             <form onSubmit={onSearch} className="flex flex-wrap gap-4 border-b border-slate-300 bg-slate-50 px-5 py-5">
               <label className="relative min-w-0 flex-1 sm:max-w-2xl">
                 <span className="sr-only">Cari user</span>
@@ -169,21 +185,7 @@ export default function SiswaPapanPeringkat() {
             <ol className="divide-y divide-slate-300">
               {rows.map((learner) => (
                 <li key={learner.user_id} className={`flex items-center gap-4 px-5 py-6 sm:gap-7 sm:px-9 ${highlightId === learner.user_id ? 'bg-blue-50' : ''}`}>
-                  <span className="w-12 text-2xl font-semibold text-slate-500 sm:text-3xl">#{learner.rank}</span>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xl font-semibold text-slate-500" aria-hidden>
-                    {learner.name.charAt(0)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xl font-semibold text-slate-900 sm:text-2xl">
-                      {learner.name}
-                      {learner.is_me && <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">Anda</span>}
-                    </p>
-                    <p className="text-xs text-slate-900">Siswa</p>
-                  </div>
-                  <span className="whitespace-nowrap text-xl font-semibold text-slate-900 sm:text-2xl">{formatXp(learner.xp)}</span>
-                  <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-500 sm:flex">
-                    <Zap className="h-6 w-6" aria-hidden />
-                  </span>
+                  <LearnerRowContent learner={learner} />
                 </li>
               ))}
               {rows.length === 0 && rest.length === 0 && (
@@ -230,6 +232,29 @@ export default function SiswaPapanPeringkat() {
           </section>
         </>
       )}
+    </>
+  )
+}
+
+/** Isi satu baris peringkat (#, avatar, nama, XP); dipakai tabel dan baris "Peringkat Anda". */
+function LearnerRowContent({ learner }: { learner: StudentLeaderboardRow }) {
+  return (
+    <>
+      <span className="w-12 text-2xl font-semibold text-slate-500 sm:text-3xl">#{learner.rank}</span>
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xl font-semibold text-slate-500" aria-hidden>
+        {learner.name.charAt(0)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xl font-semibold text-slate-900 sm:text-2xl">
+          {leaderboardName(learner)}
+          {learner.is_me && <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">Anda</span>}
+        </p>
+        <p className="text-xs text-slate-900">Siswa</p>
+      </div>
+      <span className="whitespace-nowrap text-xl font-semibold text-slate-900 sm:text-2xl">{formatXp(learner.xp)}</span>
+      <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-500 sm:flex">
+        <Zap className="h-6 w-6" aria-hidden />
+      </span>
     </>
   )
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { useApiData } from '../../lib/useApiData'
-import { timeFormat } from './shared'
+import { leaderboardName, timeFormat } from './shared'
 import { fetchStudentSummary } from './studentApi'
 
 /** Kartu menu di atas dashboard, pengganti menu navigasi. */
@@ -166,7 +166,7 @@ export default function SiswaDashboard() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-900">
-                        {row.name}
+                        {leaderboardName(row)}
                         {row.is_me && <span className="ml-2 rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700">Anda</span>}
                       </p>
                       <p className="text-xs text-slate-500">{row.xp} XP</p>

@@ -3,7 +3,6 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import loginIllustration from '../assets/login-illustration.png'
 import { useAuth } from '../auth/AuthContext'
-import { TermsCheckbox } from '../components/Terms'
 import { isRoleSlug, roleHome } from '../config/navigation'
 import { type ApiError, toApiError } from '../lib/api'
 
@@ -20,8 +19,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  // Sengaja tidak disimpan: S&K wajib dicentang pada setiap login.
-  const [agreed, setAgreed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
@@ -29,7 +26,6 @@ export default function LoginPage() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!agreed) return
     setSubmitting(true)
     setError(null)
     clearNotice()
@@ -118,10 +114,6 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <div className="mt-[clamp(0.875rem,2.6vh,1.75rem)]">
-              <TermsCheckbox checked={agreed} onChange={setAgreed} linked />
-            </div>
-
             {message && (
               <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -131,7 +123,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={!agreed || submitting}
+              disabled={submitting}
               className={`mt-[clamp(0.875rem,2.6vh,1.75rem)] flex items-center justify-center gap-2 bg-blue-600 font-medium text-white shadow-[0_4px_6px_rgba(37,99,235,0.3)] transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-600/50 disabled:shadow-none ${CONTROL}`}
             >
               {submitting && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
