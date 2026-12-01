@@ -309,3 +309,11 @@ export async function fetchStudentLeaderboard(period: 'week' | 'month' | 'all'):
 export function studentMaterialFileUrl(materialId: number): string {
   return `${API_BASE_URL}/materials/${materialId}/file`
 }
+
+/**
+ * Isi berkas materi lewat koneksi API (cookie sesi + asal halaman ikut terkirim).
+ * Dipakai untuk PDF: penampil PDF Chrome mengambil ulang berkas tanpa header asal halaman sehingga ditolak backend.
+ */
+export async function fetchMaterialFile(materialId: number): Promise<Blob> {
+  return (await api.get<Blob>(`/materials/${materialId}/file`, { responseType: 'blob' })).data
+}
