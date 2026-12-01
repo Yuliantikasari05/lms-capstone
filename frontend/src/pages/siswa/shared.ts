@@ -1,4 +1,4 @@
-/** Gaya dan helper yang dipakai bersama oleh halaman-halaman Siswa (Tugas, Jadwal). */
+/** Gaya dan helper yang dipakai bersama oleh halaman-halaman Siswa. */
 
 export type TaskStatus = 'belum' | 'dikumpulkan' | 'selesai'
 
@@ -39,3 +39,19 @@ export function daysFromNow(days: number, hours = 23, minutes = 59): string {
 
 /** Jam lokal format Indonesia, contoh "08.30". */
 export const timeFormat = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
+
+/** Samarkan nama: huruf pertama tiap kata tetap, sisanya "x". Contoh "Audytia Wira" → "Axxxxxx Wxxx". */
+export function maskName(name: string): string {
+  return name
+    .split(' ')
+    .map((word) => {
+      const [first = '', ...rest] = Array.from(word)
+      return first + 'x'.repeat(rest.length)
+    })
+    .join(' ')
+}
+
+/** Nama di papan peringkat: hanya nama sendiri yang tampil jelas, nama siswa lain disamarkan. */
+export function leaderboardName(row: { name: string; is_me: boolean }): string {
+  return row.is_me ? row.name : maskName(row.name)
+}
