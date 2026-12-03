@@ -73,6 +73,25 @@ export interface StudentCourse {
   modules: { id: number; title: string; materials_count: number; completed: boolean }[]
 }
 
+/** Program Lembaga Bimbingan (tambahan berbayar) dari katalog Siswa. */
+export interface StudentProgram {
+  id: number
+  title: string
+  description: string | null
+  owner: string
+  price: number
+  price_label: string
+  is_free: boolean
+  is_enrolled: boolean
+  has_pending_payment: boolean
+  modules_count: number
+  materials_count: number
+  duration_minutes: number
+  progress: number
+  modules: { id: number; title: string; materials_count: number }[]
+  published_at: string | null
+}
+
 export interface StudentMaterial {
   id: number
   title: string
@@ -261,6 +280,10 @@ export async function fetchStudentCourses(): Promise<StudentCourse[]> {
 
 export async function fetchStudentCourse(courseId: string | number): Promise<StudentCourseDetail> {
   return unwrap(await api.get<{ data: StudentCourseDetail }>(`/siswa/courses/${courseId}`))
+}
+
+export async function fetchStudentPrograms(): Promise<StudentProgram[]> {
+  return unwrap(await api.get<{ data: StudentProgram[] }>('/siswa/programs'))
 }
 
 export async function completeMaterial(materialId: number): Promise<{ completed: boolean; xp_awarded: number; total_xp: number }> {

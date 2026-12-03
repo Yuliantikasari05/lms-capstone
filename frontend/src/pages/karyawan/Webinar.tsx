@@ -1,11 +1,11 @@
-import { ArrowLeft, CalendarDays, Clock, History, Loader2, User } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock, History, Loader2, MonitorPlay, User } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
-import { ErrorState, Spinner } from '../../components/ui/States'
+import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
-import { enrollKaryawanCourse, fetchKaryawanCatalog, joinKaryawanSession } from './api'
+import { fetchKaryawanCourses, joinKaryawanSession } from './api'
 import { canJoin, timeRange, toWebinar, type Webinar } from './webinarData'
 
 const fullDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
@@ -23,28 +23,14 @@ function dayLabel(iso: string): string {
   return shortDate.format(date)
 }
 
+/** Webinar Saya: hanya webinar yang SUDAH dibeli. Webinar lain ada di halaman Katalog. */
 export default function KaryawanWebinar() {
-  const catalog = useApiData(() => fetchKaryawanCatalog('webinar'), [])
+  const catalog = useApiData(() => fetchKaryawanCourses('webinar'), [])
   const [busy, setBusy] = useState<number | null>(null)
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   const webinars = (catalog.data ?? []).map(toWebinar)
   const [nearest, ...others] = [...webinars].sort((a, b) => a.start.localeCompare(b.start))
-
-  async function buy(webinar: Webinar) {
-    if (busy !== null) return
-    setBusy(webinar.id)
-    setNotice(null)
-    try {
-      await enrollKaryawanCourse(webinar.id)
-      setNotice({ tone: 'success', text: `Pembayaran simulasi berhasil. ${webinar.title} sudah terbuka.` })
-      catalog.reload()
-    } catch (error) {
-      setNotice({ tone: 'error', text: toApiError(error).message })
-    } finally {
-      setBusy(null)
-    }
-  }
 
   async function join(webinar: Webinar) {
     if (webinar.sessionId === null) {
@@ -52,6 +38,7 @@ export default function KaryawanWebinar() {
       return
     }
 
+    setBusy(webinar.id)
     setNotice(null)
     try {
       const data = await joinKaryawanSession(webinar.sessionId)
@@ -62,6 +49,8 @@ export default function KaryawanWebinar() {
       }
     } catch (error) {
       setNotice({ tone: 'error', text: toApiError(error).message })
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -71,7 +60,19 @@ export default function KaryawanWebinar() {
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Kembali ke Dashboard
       </Link>
-      <h1 className="mt-5 text-4xl font-extrabold text-slate-800">Daftar Webinar</h1>
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-extrabold text-slate-800">Webinar Saya</h1>
+          <p className="mt-2 text-xl italic text-slate-500">Webinar yang sudah Anda ikuti dan miliki</p>
+        </div>
+        <Link
+          to="/karyawan/catalog?tab=webinar"
+          className="inline-flex items-center gap-2 rounded-full border border-[#0085FF] px-5 py-2 text-sm font-bold text-[#0085FF] hover:bg-blue-50"
+        >
+          <MonitorPlay className="h-4 w-4" aria-hidden />
+          Jelajahi Katalog Webinar
+        </Link>
+      </div>
 
       {notice && (
         <div className="mt-6">
@@ -84,39 +85,28 @@ export default function KaryawanWebinar() {
       {catalog.loading && !catalog.data && <Spinner label="Memuat webinar…" />}
       {catalog.error && <ErrorState error={catalog.error} onRetry={catalog.reload} />}
 
+      {catalog.data && webinars.length === 0 && (
+        <div className="mt-8 rounded-3xl bg-white shadow-md">
+          <EmptyState title="Belum ada webinar" description="Beli webinar dari katalog agar jadwal dan ruang pertemuannya muncul di sini.">
+            <Link to="/karyawan/catalog?tab=webinar" className="mt-4 rounded-full bg-[#0085FF] px-6 py-2 text-sm font-bold text-white hover:bg-blue-600">
+              Buka Katalog Webinar
+            </Link>
+          </EmptyState>
+        </div>
+      )}
+
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <h2 className="flex items-center gap-5 text-3xl font-bold text-slate-800">
           <CalendarDays className="h-10 w-10 text-[#0085FF]" aria-hidden />
-          Upcoming Live Sessions
+          Jadwal Webinar Anda
         </h2>
-        {/* Halaman kalender webinar belum ada. */}
-        <button type="button" className="text-xl text-[#0085FF] hover:underline">
-          View Full Calendar
-        </button>
       </div>
 
-      {catalog.data && webinars.length === 0 && (
-        <p className="mt-6 rounded-3xl bg-white px-6 py-12 text-center text-slate-500 shadow-md">Belum ada webinar tersedia.</p>
-      )}
-
-      {catalog.data && webinars.length > 0 && (
+      {webinars.length > 0 && (
         <div className="mt-6 grid gap-4 xl:grid-cols-[1.1fr_1fr]">
-          {nearest && (
-            <FeaturedCard
-              webinar={nearest}
-              buying={busy === nearest.id}
-              onBuy={() => void buy(nearest)}
-              onJoin={() => void join(nearest)}
-            />
-          )}
+          {nearest && <FeaturedCard webinar={nearest} busy={busy === nearest.id} onJoin={() => void join(nearest)} />}
           {others.map((webinar) => (
-            <WebinarCard
-              key={webinar.id}
-              webinar={webinar}
-              buying={busy === webinar.id}
-              onBuy={() => void buy(webinar)}
-              onJoin={() => void join(webinar)}
-            />
+            <WebinarCard key={webinar.id} webinar={webinar} busy={busy === webinar.id} onJoin={() => void join(webinar)} />
           ))}
         </div>
       )}
@@ -135,20 +125,6 @@ function CardTitle({ webinar }: { webinar: Webinar }) {
   )
 }
 
-function PayButton({ buying, onBuy }: { buying: boolean; onBuy: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onBuy}
-      disabled={buying}
-      className="relative z-10 flex w-fit items-center gap-1 rounded-full border border-[#0085FF] px-9 py-0.5 text-[10px] text-[#0085FF] hover:bg-blue-50 disabled:opacity-60"
-    >
-      {buying && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
-      Bayar
-    </button>
-  )
-}
-
 function Speaker({ webinar }: { webinar: Webinar }) {
   return (
     <div className="flex min-w-0 items-center gap-6">
@@ -163,53 +139,25 @@ function Speaker({ webinar }: { webinar: Webinar }) {
   )
 }
 
-/**
- * Belum dibayar: membuka detail (ada panel pembayaran).
- * Sudah dibayar: aktif hanya mulai 15 menit sebelum sesi sampai sesi selesai.
- */
-function JoinButton({
-  webinar,
-  className,
-  onJoin,
-}: {
-  webinar: Webinar
-  className: string
-  onJoin: () => void
-}) {
-  if (!webinar.purchased) {
-    return (
-      <Link to={`/karyawan/webinars/${webinar.id}`} className={`relative z-10 text-center font-bold text-slate-900 ${className}`}>
-        Bergabung
-      </Link>
-    )
-  }
-
+/** Aktif mulai 15 menit sebelum sesi sampai sesi selesai. */
+function JoinButton({ webinar, busy, className, onJoin }: { webinar: Webinar; busy: boolean; className: string; onJoin: () => void }) {
   const active = canJoin(webinar)
   return (
     <button
       type="button"
       onClick={onJoin}
-      disabled={!active}
+      disabled={!active || busy}
       title={active ? undefined : 'Aktif mulai 15 menit sebelum sesi dimulai'}
-      className={`relative z-10 font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
+      className={`relative z-10 inline-flex items-center justify-center gap-2 font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
     >
+      {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
       Bergabung
     </button>
   )
 }
 
 /** Kartu webinar terdekat: blok biru di kiri. */
-function FeaturedCard({
-  webinar,
-  buying,
-  onBuy,
-  onJoin,
-}: {
-  webinar: Webinar
-  buying: boolean
-  onBuy: () => void
-  onJoin: () => void
-}) {
+function FeaturedCard({ webinar, busy, onJoin }: { webinar: Webinar; busy: boolean; onJoin: () => void }) {
   return (
     <article className="relative flex rounded-3xl bg-white shadow-md transition-shadow hover:shadow-lg">
       <div className="hidden w-36 shrink-0 rounded-3xl bg-[#0085FF] sm:block" aria-hidden />
@@ -225,14 +173,9 @@ function FeaturedCard({
           Join Live Webinar {webinar.title} tanggal {fullDate.format(new Date(webinar.start))}
         </p>
         <div className="mt-auto flex flex-col pt-5">
-          {!webinar.purchased && (
-            <div className="self-end">
-              <PayButton buying={buying} onBuy={onBuy} />
-            </div>
-          )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
             <Speaker webinar={webinar} />
-            <JoinButton webinar={webinar} onJoin={onJoin} className="rounded-2xl bg-blue-200 px-7 py-4 hover:bg-blue-300" />
+            <JoinButton webinar={webinar} busy={busy} onJoin={onJoin} className="rounded-2xl bg-blue-200 px-7 py-4 hover:bg-blue-300" />
           </div>
         </div>
       </div>
@@ -240,17 +183,7 @@ function FeaturedCard({
   )
 }
 
-function WebinarCard({
-  webinar,
-  buying,
-  onBuy,
-  onJoin,
-}: {
-  webinar: Webinar
-  buying: boolean
-  onBuy: () => void
-  onJoin: () => void
-}) {
+function WebinarCard({ webinar, busy, onJoin }: { webinar: Webinar; busy: boolean; onJoin: () => void }) {
   const date = new Date(webinar.start)
 
   return (
@@ -270,16 +203,11 @@ function WebinarCard({
         {timeRange(webinar)}
       </p>
       <div className="mt-auto pt-3">
-        {!webinar.purchased && (
-          <div className="flex justify-end">
-            <PayButton buying={buying} onBuy={onBuy} />
-          </div>
-        )}
         <div className="mt-1">
           <Speaker webinar={webinar} />
         </div>
         <div className="mt-3 flex">
-          <JoinButton webinar={webinar} onJoin={onJoin} className="w-full rounded-2xl border border-slate-900 bg-white py-4 hover:bg-slate-50" />
+          <JoinButton webinar={webinar} busy={busy} onJoin={onJoin} className="w-full rounded-2xl border border-slate-900 bg-white py-4 hover:bg-slate-50" />
         </div>
       </div>
     </article>
