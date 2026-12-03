@@ -51,7 +51,7 @@ final class Catalog
     public const CLIENT_ONLY = ['dashboard.mentor', 'dashboard.siswa', 'dashboard.karyawan', 'dashboard.lembaga'];
 
     /** Izin yang menyangkut uang atau data sensitif: dapat didelegasikan, tetapi diberi tanda peringatan pada API. */
-    public const SENSITIVE = ['institutions.update', 'institutions.payout', 'users.delete', 'users.reset_password', 'roles.manage'];
+    public const SENSITIVE = ['institutions.update', 'institutions.payout', 'users.delete', 'users.reset_password', 'roles.manage', 'payments.view'];
 
     /** @return array<string,string> kunci modul => nama tampil (urutan = urutan tampil) */
     public static function modules(): array
@@ -191,10 +191,13 @@ final class Catalog
             self::act('learning', 'karyawan_report', 'Laporan Belajar Karyawan', 'Melihat laporan hasil belajar pelatihan (FR-47).', [
                 'read' => ['karyawan.reports.view', [self::KARYAWAN]],
             ], own: [self::KARYAWAN]),
-            self::act('payment', 'karyawan_payment', 'Mengikuti Pelatihan dan Webinar', 'Membeli (simulasi) pelatihan atau webinar agar materinya terbuka (FR-40, FR-45).', [
-                'create' => ['karyawan.enroll', [self::KARYAWAN]],
-            ], own: [self::KARYAWAN]),
-            self::planned('payment', 'payment', 'Pembayaran Kelas', 'Membayar kelas atau webinar yang akan diikuti (FR-40, FR-45).', [self::SISWA => ['create']], $planned),
+            self::act('payment', 'payment', 'Pembayaran Kelas, Program, dan Webinar', 'Membeli kelas/program Lembaga Bimbingan atau pelatihan/webinar berbayar lewat Midtrans (FR-40, FR-45).', [
+                'create' => ['payments.checkout', [self::SISWA, self::KARYAWAN]],
+                'read' => ['payments.self', [self::SISWA, self::KARYAWAN]],
+            ], own: [self::SISWA, self::KARYAWAN]),
+            self::act('payment', 'payment_transactions', 'Data Pembayaran Masuk', 'Melihat seluruh transaksi pembayaran platform beserta bagi hasil lembaga dan statusnya.', [
+                'read' => ['payments.view', $A],
+            ]),
             self::act('payment', 'certificate_request', 'Pengajuan Sertifikat', 'Mengajukan sertifikasi dari pelatihan atau webinar (FR-46).', [
                 'create' => ['karyawan.certificates.request', [self::KARYAWAN]],
                 'read' => ['karyawan.certificates.request', [self::KARYAWAN]],

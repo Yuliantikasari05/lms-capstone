@@ -18,7 +18,7 @@ class RestConventionsTest extends TestCase
     use RefreshDatabase;
 
     /** Rute yang memang boleh diakses tanpa login. */
-    private const PUBLIC_ROUTES = ['api/v1/health', 'api/v1/auth/login'];
+    private const PUBLIC_ROUTES = ['api/v1/health', 'api/v1/auth/login', 'api/v1/payments/notification'];
 
     /** Kata kerja yang tidak boleh menjadi segmen URL: aksinya sudah dinyatakan oleh metode HTTP. */
     private const FORBIDDEN_VERBS = ['get', 'fetch', 'list', 'create', 'add', 'update', 'edit', 'save', 'set', 'delete', 'remove'];

@@ -40,8 +40,10 @@ class RolePermissionSeeder extends Seeder
         'karyawan.sessions.join' => 'Bergabung ke sesi pelatihan dan mencatat kehadiran (Karyawan)',
         'karyawan.assignments.submit' => 'Mengerjakan evaluasi pelatihan dan melihat nilai (Karyawan)',
         'karyawan.reports.view' => 'Melihat laporan belajar pelatihan sendiri (Karyawan)',
-        'karyawan.enroll' => 'Membeli (simulasi) pelatihan atau webinar (Karyawan)',
         'karyawan.certificates.request' => 'Mengajukan dan mengunduh sertifikat pelatihan (Karyawan)',
+        'payments.checkout' => 'Membuat tagihan dan membayar kelas lewat Midtrans (Siswa/Karyawan)',
+        'payments.self' => 'Melihat riwayat dan status pembayaran sendiri',
+        'payments.view' => 'Melihat seluruh pembayaran platform dan bagi hasil lembaga',
         'certificates.review' => 'Memeriksa dan memutuskan pengajuan sertifikat Karyawan',
         'coupons.view' => 'Melihat daftar kupon',
         'coupons.create' => 'Membuat kupon',
@@ -89,16 +91,17 @@ class RolePermissionSeeder extends Seeder
             'coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete',
             'gamification.view', 'gamification.manage',
             'institutions.view', 'institutions.create', 'institutions.update', 'institutions.delete', 'institutions.payout',
-            'roles.manage'],
+            'payments.view', 'roles.manage'],
         // Mentor: mengelola kursus yang diampu sendiri (kepemilikan tetap ditegakkan CoursePolicy).
         Role::MENTOR => ['dashboard.mentor', 'courses.view', 'courses.create', 'courses.update', 'content.manage',
             'assignments.view', 'assignments.manage', 'assignments.grade'],
         // Siswa: seluruh fitur belajar yang hanya mengakses data miliknya sendiri (enrollment aktif).
         Role::SISWA => ['dashboard.siswa', 'learning.view', 'learning.progress', 'assignments.submit',
-            'schedule.view', 'schedule.join', 'reports.view', 'leaderboard.view'],
+            'schedule.view', 'schedule.join', 'reports.view', 'leaderboard.view', 'payments.checkout', 'payments.self'],
         // Karyawan: pelatihan/webinar sendiri, evaluasi, laporan, dan sertifikat (data milik sendiri).
         Role::KARYAWAN => ['dashboard.karyawan', 'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
-            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request'],
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.certificates.request',
+            'payments.checkout', 'payments.self'],
         // Lembaga: membangun dan mengelola program pembelajaran opsional miliknya sendiri.
         Role::LEMBAGA => ['dashboard.lembaga', 'courses.view', 'courses.create', 'courses.update', 'content.manage',
             'lembaga.students.view', 'lembaga.vouchers.view', 'lembaga.vouchers.create', 'lembaga.vouchers.update', 'lembaga.vouchers.delete',
@@ -108,6 +111,7 @@ class RolePermissionSeeder extends Seeder
     /**
      * Aman dijalankan berulang TANPA menimpa pengaturan Admin di Pengaturan > Role & Akses:
      *  - permission baru dibuat, yang sudah ada hanya diperbarui namanya;
+     *  - permission yang sudah tidak ada di daftar (mis. aktivitas yang dihapus) dibersihkan dari role;
      *  - role baru mendapat seluruh izin bawaannya;
      *  - role yang sudah ada HANYA menerima izin bawaan yang baru dibuat pada eksekusi ini (mis. fitur baru),
      *    sehingga izin yang sengaja dimatikan Admin tidak dinyalakan lagi.
@@ -128,6 +132,13 @@ class RolePermissionSeeder extends Seeder
             $permission->name = $name;
             $permission->save();
         }
+
+        // Permission lama yang tidak lagi dipakai kode (mis. aksi yang sudah dihapus) tidak boleh
+        // tertinggal di Pengaturan > Role & Akses.
+        Permission::query()->whereNotIn('slug', array_keys(self::PERMISSIONS))->get()->each(function (Permission $obsolete) {
+            $obsolete->roles()->detach();
+            $obsolete->delete();
+        });
 
         foreach (self::ROLES as $slug => $name) {
             $role = Role::firstOrNew(['slug' => $slug]);

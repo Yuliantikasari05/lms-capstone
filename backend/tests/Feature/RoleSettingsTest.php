@@ -137,9 +137,17 @@ class RoleSettingsTest extends TestCase
         $this->assertSame('karyawan.learning.view', $cell['slug']);
         $this->assertTrue($cell['editable']);
 
-        // Fitur yang belum dibangun tetap tampil tetapi tidak dapat dinyalakan.
-        $this->assertSame('planned', $matrix['payment']['status']);
-        $planned = collect($matrix['payment']['cells'])->firstWhere('action', 'create');
+        // Pembayaran Midtrans sudah dibangun: sel Siswa aktif dan menunjuk izin penegakannya.
+        $this->assertSame('active', $matrix['payment']['status']);
+        $pay = collect($matrix['payment']['cells'])->firstWhere('action', 'create');
+        $this->assertSame('on', $pay['state']);
+        $this->assertSame('payments.checkout', $pay['slug']);
+        $this->assertTrue($pay['editable']);
+
+        // Fitur yang belum dibangun tetap tampil tetapi tidak dapat dinyalakan (contoh: Achievement Admin).
+        $adminMatrix = collect($this->asAdmin()->getJson($this->url(Role::ADMIN))->json('matrix'))->flatMap(fn ($m) => $m['activities'])->keyBy('key');
+        $this->assertSame('planned', $adminMatrix['achievements']['status']);
+        $planned = collect($adminMatrix['achievements']['cells'])->firstWhere('action', 'create');
         $this->assertSame('unavailable', $planned['state']);
         $this->assertNull($planned['slug']);
         $this->assertFalse($planned['editable']);
