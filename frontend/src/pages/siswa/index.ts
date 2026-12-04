@@ -5,6 +5,7 @@ import SiswaDashboard from './Dashboard'
 import SiswaJadwal from './Jadwal'
 import SiswaLaporan from './Laporan'
 import SiswaMateri from './Materi'
+import SiswaMateriBelajar from './MateriBelajar'
 import SiswaMateriDetail from './MateriDetail'
 import SiswaNotifikasi from './Notifikasi'
 import SiswaPapanPeringkat from './PapanPeringkat'
@@ -23,4 +24,7 @@ export const siswaPages: Record<string, ComponentType> = {
 }
 
 /** Halaman Siswa di luar menu. */
-export const siswaRoutes: ExtraRoute[] = [{ path: 'materials/:courseId', Page: SiswaMateriDetail }]
+export const siswaRoutes: ExtraRoute[] = [
+  { path: 'materials/:courseId', Page: SiswaMateriDetail },
+  { path: 'materials/:courseId/learn/:materialId?', Page: SiswaMateriBelajar },
+]

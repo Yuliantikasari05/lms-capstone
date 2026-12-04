@@ -1,22 +1,10 @@
-import { ArrowLeft, BookOpen, Circle, CircleCheck, CirclePlay, FileText, Star, User, Video, Zap } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, BookOpen, Circle, CircleCheck, CirclePlay, Star, User, Zap } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
 import { useApiData } from '../../lib/useApiData'
-import {
-  completeMaterial,
-  fetchStudentCourse,
-  recordStudyMinute,
-  studentMaterialFileUrl,
-  type StudentCourseModule,
-  type StudentMaterial,
-} from './studentApi'
-
-const MODULE_TYPE = {
-  video: { label: 'Video', Icon: Video },
-  pdf: { label: 'Dokumen PDF', Icon: FileText },
-}
+import { MATERIAL_ICON, learnPath, materialMeta } from './shared'
+import { fetchStudentCourse, type StudentMaterial } from './studentApi'
 
 const STATUS_ICON = {
   done: { Icon: CircleCheck, className: 'bg-emerald-50 text-emerald-500', label: 'Selesai' },
@@ -24,79 +12,14 @@ const STATUS_ICON = {
   todo: { Icon: Circle, className: 'bg-slate-100 text-slate-400', label: 'Belum dimulai' },
 }
 
-interface ModuleRow {
-  id: number
-  title: string
-  type: 'video' | 'pdf'
-  status: 'done' | 'current' | 'todo'
-  materials: StudentMaterial[]
-}
-
-/** Ubah modul API menjadi baris modul yang dipakai tampilan (tanpa mengubah markup). */
-function toRows(modules: StudentCourseModule[]): ModuleRow[] {
-  let hasCurrent = false
-
-  return modules.map((module) => {
-    const materials = module.materials ?? []
-    const done = module.completed
-    const partiallyDone = materials.some((material) => material.completed)
-    const status: ModuleRow['status'] = done ? 'done' : partiallyDone || !hasCurrent ? 'current' : 'todo'
-    if (status === 'current') hasCurrent = true
-
-    return {
-      id: module.id,
-      title: module.title,
-      type: materials[0]?.type === 'video' ? 'video' : 'pdf',
-      status,
-      materials,
-    }
-  })
-}
+type MaterialStatus = keyof typeof STATUS_ICON
 
 /** Detail kursus (/siswa/materials/:courseId). Biru untuk kursus reguler, merah untuk program Lembaga Bimbingan. */
 export default function SiswaMateriDetail() {
   const { courseId } = useParams()
   const detail = useApiData(() => fetchStudentCourse(courseId ?? ''), [courseId])
-  const [busyId, setBusyId] = useState<number | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const course = detail.data
-  const firstMaterialId = course?.modules.flatMap((module) => module.materials).find((material) => !material.completed)?.id
-    ?? course?.modules.flatMap((module) => module.materials)[0]?.id
-
-  // Waktu belajar: satu sinyal per menit selama halaman materi terbuka (aturan 2 Nov 2026).
-  useEffect(() => {
-    if (!firstMaterialId) return
-    const timer = window.setInterval(() => {
-      recordStudyMinute(firstMaterialId).catch(() => undefined)
-    }, 60_000)
-
-    return () => window.clearInterval(timer)
-  }, [firstMaterialId])
-
-  const finishModule = async (module: ModuleRow) => {
-    const pending = module.materials.filter((material) => !material.completed)
-    if (pending.length === 0) {
-      setNotice('Modul ini sudah selesai.')
-      return
-    }
-
-    setBusyId(module.id)
-    setNotice(null)
-    try {
-      let xp = 0
-      for (const material of pending) {
-        const result = await completeMaterial(material.id)
-        xp += result.xp_awarded
-      }
-      setNotice(xp > 0 ? `Modul selesai. Anda mendapat ${xp} XP.` : 'Modul selesai.')
-      detail.reload()
-    } catch {
-      setNotice('Progres gagal disimpan. Coba lagi.')
-    } finally {
-      setBusyId(null)
-    }
-  }
 
   if (detail.loading && !course) {
     return (
@@ -127,7 +50,10 @@ export default function SiswaMateriDetail() {
   const isLembaga = course.source === 'lembaga'
   const locked = false // Program Lembaga yang belum dibeli tidak muncul di daftar (belum ada alur pembelian).
   const progress = course.progress
-  const rows = toRows(course.modules)
+  // Materi yang belum selesai pertama ditandai "Mulai"; materi baru dipelajari dan ditandai selesai di halaman Konten Materi.
+  const nextId = course.modules.flatMap((module) => module.materials).find((material) => !material.completed)?.id
+  const statusOf = (material: StudentMaterial): MaterialStatus => (material.completed ? 'done' : material.id === nextId ? 'current' : 'todo')
+  const hasMaterials = course.modules.some((module) => module.materials.length > 0)
 
   return (
     <>
@@ -181,24 +107,41 @@ export default function SiswaMateriDetail() {
         </div>
       </section>
 
-      <div className="mt-8 border-b border-slate-200">
+      <div className="mt-8 flex items-end justify-between gap-4 border-b border-slate-200">
         <span className="inline-block border-b-[3px] border-blue-600 px-7 pb-1 text-2xl text-blue-600">Materi</span>
+        {!locked && hasMaterials && (
+          <Link to={learnPath(course.id)} className="mb-2 rounded-md bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700">
+            Lihat semua materi
+          </Link>
+        )}
       </div>
 
-      {notice && (
-        <p className="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-700" role="status">
-          {notice}
-        </p>
-      )}
-
-      <ul className="mt-6">
-        {rows.map((module) => (
-          <ModuleRow key={module.id} module={module} locked={locked} busy={busyId === module.id} onComplete={() => finishModule(module)} />
-        ))}
-        {rows.length === 0 && (
-          <li className="border-b border-slate-200 px-5 py-6 text-center text-slate-500">Belum ada modul pada kursus ini.</li>
+      <div className="mt-6 space-y-6">
+        {course.modules.map((module, index) => {
+          const done = module.materials.filter((material) => material.completed).length
+          return (
+            <section key={module.id} aria-labelledby={`modul-${module.id}`}>
+              <div className="flex items-baseline justify-between gap-3 border-b border-slate-200 px-5 pb-2">
+                <h2 id={`modul-${module.id}`} className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                  Materi {index + 1} : {module.title}
+                </h2>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {done}/{module.materials.length} selesai
+                </span>
+              </div>
+              <ul>
+                {module.materials.map((material) => (
+                  <MaterialRow key={material.id} courseId={course.id} material={material} status={statusOf(material)} locked={locked} />
+                ))}
+                {module.materials.length === 0 && <li className="px-5 py-4 text-sm text-slate-500">Belum ada materi pada modul ini.</li>}
+              </ul>
+            </section>
+          )
+        })}
+        {course.modules.length === 0 && (
+          <p className="border-b border-slate-200 px-5 py-6 text-center text-slate-500">Belum ada modul pada kursus ini.</p>
         )}
-      </ul>
+      </div>
 
       <section className="mt-24 px-2 sm:px-8">
         <h2 className="font-semibold text-slate-900">Statistik Materi</h2>
@@ -237,57 +180,33 @@ function BackLink({ light = false }: { light?: boolean }) {
   )
 }
 
-function ModuleRow({
-  module,
-  locked,
-  busy,
-  onComplete,
-}: {
-  module: ModuleRow
-  locked: boolean
-  busy: boolean
-  onComplete: () => void
-}) {
-  const type = MODULE_TYPE[module.type]
-  const status = STATUS_ICON[module.status]
-  const linkable = module.materials.find((material) => material.has_file || material.external_url)
+const ROW_ACTION: Record<MaterialStatus, { label: string; className: string }> = {
+  done: { label: 'Ulas', className: 'bg-slate-200 text-slate-900 hover:bg-slate-300' },
+  current: { label: 'Mulai', className: 'bg-blue-600 text-white hover:bg-blue-700' },
+  todo: { label: 'Buka materi', className: 'bg-slate-200 text-slate-900 hover:bg-slate-300' },
+}
+
+function MaterialRow({ courseId, material, status, locked }: { courseId: number; material: StudentMaterial; status: MaterialStatus; locked: boolean }) {
+  const icon = STATUS_ICON[status]
+  const TypeIcon = MATERIAL_ICON[material.type]
+  const action = ROW_ACTION[status]
 
   return (
     <li className="flex items-center gap-5 border-b border-slate-200 px-5 py-3 last:border-b-0">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${status.className}`} title={status.label}>
-        <status.Icon className="h-4 w-4" aria-label={status.label} />
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${icon.className}`} title={icon.label}>
+        <icon.Icon className="h-4 w-4" aria-label={icon.label} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-xl font-semibold text-slate-900">{module.title}</p>
+        <p className="text-xl font-semibold text-slate-900">{material.title}</p>
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
-          <type.Icon className="h-3.5 w-3.5" aria-hidden />
-          {type.label}
+          <TypeIcon className="h-3.5 w-3.5" aria-hidden />
+          {materialMeta(material)}
         </p>
       </div>
-      {!locked && linkable && (
-        <a
-          href={linkable.has_file ? studentMaterialFileUrl(linkable.id) : linkable.external_url ?? '#'}
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-md bg-slate-200 px-5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-300"
-        >
-          Buka materi
-        </a>
-      )}
-      {!locked && module.status === 'done' && (
-        <button type="button" onClick={onComplete} className="rounded-md bg-slate-200 px-5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-300">
-          {busy ? 'Menyimpan…' : 'Ulas'}
-        </button>
-      )}
-      {!locked && module.status === 'current' && (
-        <button
-          type="button"
-          onClick={onComplete}
-          disabled={busy}
-          className="rounded-md bg-blue-600 px-5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          {busy ? 'Menyimpan…' : 'Mulai'}
-        </button>
+      {!locked && (
+        <Link to={learnPath(courseId, material.id)} className={`rounded-md px-5 py-1.5 text-xs font-semibold ${action.className}`}>
+          {action.label}
+        </Link>
       )}
     </li>
   )

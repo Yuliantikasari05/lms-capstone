@@ -1,3 +1,6 @@
+import { File, FileText, Link2, Video, type LucideIcon } from 'lucide-react'
+import type { StudentMaterial } from './studentApi'
+
 /** Gaya dan helper yang dipakai bersama oleh halaman-halaman Siswa. */
 
 export type TaskStatus = 'belum' | 'dikumpulkan' | 'selesai'
@@ -54,4 +57,22 @@ export function maskName(name: string): string {
 /** Nama di papan peringkat: hanya nama sendiri yang tampil jelas, nama siswa lain disamarkan. */
 export function leaderboardName(row: { name: string; is_me: boolean }): string {
   return row.is_me ? row.name : maskName(row.name)
+}
+
+/** Ikon per jenis materi (daftar materi dan halaman Konten Materi). */
+export const MATERIAL_ICON: Record<StudentMaterial['type'], LucideIcon> = {
+  video: Video,
+  pdf: FileText,
+  document: File,
+  link: Link2,
+}
+
+/** Keterangan singkat materi, contoh "Video · 122 menit". */
+export function materialMeta(material: StudentMaterial): string {
+  return material.duration_minutes ? `${material.type_label} · ${material.duration_minutes} menit` : material.type_label
+}
+
+/** Alamat halaman Konten Materi; tanpa materialId = materi yang belum selesai pertama. */
+export function learnPath(courseId: number | string, materialId?: number): string {
+  return `/siswa/materials/${courseId}/learn${materialId ? `/${materialId}` : ''}`
 }
