@@ -58,7 +58,7 @@ export function CourseHero({
     : certificateStatus === 'approved'
       ? 'Sertifikat sudah diterbitkan'
       : !certificateEligible
-        ? 'Syarat nilai dan kehadiran belum terpenuhi'
+        ? 'Syarat sertifikat belum terpenuhi'
         : null
 
   const certificateDisabled = requestingCertificate

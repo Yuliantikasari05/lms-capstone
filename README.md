@@ -121,6 +121,7 @@ php artisan db:seed --class=DemoGamificationSeeder # level & XP contoh (opsional
 php artisan db:seed --class=DemoInstitutionSeeder  # lembaga, program, penjualan, voucher, pencairan (opsional)
 php artisan db:seed --class=DemoKaryawanSeeder     # pelatihan, webinar, progres, sertifikat Karyawan (opsional)
 php artisan db:seed --class=DemoNotificationSeeder # notifikasi contoh Siswa, Mentor, Admin, dan Lembaga (opsional)
+php artisan db:seed --class=DemoPaymentSeeder     # katalog & riwayat pembayaran Midtrans (opsional)
 ```
 
 - `DemoUserSeeder` membuat akun `@demo.test` (Mentor, Siswa, Karyawan, Lembaga). Kata sandinya dari `DEMO_USER_PASSWORD` di `.env`.
@@ -131,11 +132,29 @@ php artisan db:seed --class=DemoNotificationSeeder # notifikasi contoh Siswa, Me
 - `DemoGamificationSeeder` membuat level contoh hanya bila tabel `levels` masih kosong, lalu memberi XP contoh ke Siswa demo agar papan peringkat tidak kosong.
 - `DemoInstitutionSeeder` mengisi 3 lembaga demo (`bimbel.cerdas@demo.test`, `prima.edukasi@demo.test`, `bimbel.nusantara@demo.test`) beserta program, modul, materi, sesi, siswa, voucher, transaksi, dan pencairan. Harga program sudah diisi sehingga halaman **Jelajahi**, **Kelola Modul**, **Kelola Siswa**, dan **Voucher** role Lembaga langsung berisi data.
 - `DemoKaryawanSeeder` mengisi 13 pelatihan/webinar untuk `rudi.hartono@demo.test`: modul, sesi, evaluasi bernilai, enrollment, progres, kehadiran sesi lampau, log belajar, dan 5 sertifikat (2 disetujui, 1 menunggu review, 2 ditolak). Halaman Dashboard, Pelatihan, Webinar, Laporan, dan Sertifikat Karyawan langsung berisi data nyata. Rincian endpoint: `docs/api-karyawan.md`.
+- `DemoPaymentSeeder` menambah katalog pelatihan/webinar yang **belum** dibeli (halaman Katalog Karyawan), satu program Lembaga premium untuk Siswa, serta riwayat pembayaran lunas/menunggu. Memerlukan `DemoUserSeeder`, `DemoKaryawanSeeder`, dan `DemoInstitutionSeeder`.
 - `DemoNotificationSeeder` mengisi lonceng dan halaman **Notifikasi** tiap peran dengan isi sesuai pekerjaannya: Siswa (`adi.saputra@demo.test`), Mentor (`rina.kusumawati@demo.test`), Lembaga (`prima.edukasi@demo.test`), dan setiap akun Admin. Notifikasi juga dibuat otomatis dari aktivitas nyata: pengumpulan tugas (Mentor), keputusan review ujian dan peserta baru (Admin), program baru dari Lembaga (Admin), peserta program lembaga (Lembaga), nilai tugas dan sesi baru (Siswa). Penerimanya ditentukan izin role dan kepemilikan kursus.
 - Keduanya hanya berjalan di lingkungan `local`/`testing` dan **tidak** dipanggil oleh `db:seed` biasa.
 - Materi demo memakai tautan (tanpa file) dan bertipe `video` bila punya durasi, `link` bila tidak, sesuai aturan API.
 - Hapus data demo kursus lewat `php artisan tinker`: `Course::withTrashed()->whereIn('title', DemoCourseSeeder::titles())->forceDelete();`
 - Hapus data demo tugas: `Assignment::withTrashed()->whereIn('title', DemoAssignmentSeeder::titles())->forceDelete();`
+
+### 7c. Pembayaran Midtrans (opsional)
+
+Modul pembayaran memakai Midtrans Snap. Isi `backend/.env` (lihat `docs/api-pembayaran.md`):
+
+```dotenv
+MIDTRANS_CLIENT_KEY=SB-Mid-client-...
+MIDTRANS_SERVER_KEY=            # buat di Dashboard > Payment > Generate server key (hanya tampil sekali)
+MIDTRANS_SIGNATURE_KEY=SB-Mid-server-...   # Signature Secret Key
+MIDTRANS_IS_PRODUCTION=false
+MIDTRANS_CA_BUNDLE=              # opsional: isi bila PHP belum punya curl.cainfo (Windows/XAMPP)
+```
+
+Bila `MIDTRANS_SERVER_KEY` kosong, checkout di lingkungan local berjalan dalam **mode simulasi**
+(tagihan langsung lunas) agar seluruh alur bisa diperiksa. Server Key hasil "Generate server key"
+wajib diisi untuk memunculkan popup Snap sungguhan; Signature Secret Key saja tidak dapat
+mengotorisasi API. Webhook: `POST /api/v1/payments/notification` (publik, diverifikasi tanda tangan).
 
 ## 8. Menjalankan Laravel
 
@@ -225,6 +244,8 @@ Akun Karyawan, Mentor, Siswa, dan Lembaga Bimbingan dibuat oleh Admin (melalui `
 - Dashboard Admin menampilkan data nyata dari database (jumlah pengguna, mentor, login terbaru).
 - Halaman **Kursus Saya** Mentor (`/mentor/courses`) dan detail kursus (`/mentor/courses/:id`) memakai data nyata: `GET /api/v1/courses`, `GET /api/v1/courses/{id}`, dan `GET /api/v1/courses/{id}/modules` (kurikulum + materi, termasuk tautan/berkas materi). Tampilan tidak diubah; data contoh lama hanya dipakai halaman yang belum terhubung (mis. Manajemen Kurikulum Mentor).
 - Role **Lembaga Bimbingan** sudah tersambung ke API: dashboard (`/lembaga/summary`), program dan kurikulum (`/courses`, `/courses/{id}/modules`, materi, sesi), Jelajahi + harga (`/lembaga/reports`, `/lembaga/programs/{id}/pricing`), siswa (`/lembaga/students`), voucher (`/lembaga/vouchers`), profil (`/lembaga/profile`), dan notifikasi. Semua data dibatasi kepemilikan lembaga yang login. Kontrak: `docs/api-lembaga-swa-layanan.md`.
+- **Pembayaran**: checkout Midtrans untuk Siswa (program Lembaga Bimbingan, tab **Lembaga Bimbingan** di Materi) dan Karyawan (pelatihan/webinar), halaman **Pembayaran** Karyawan, dan menu **Pembayaran** Admin berisi seluruh transaksi + bagi hasil. Izin: `payments.checkout`, `payments.self` (Siswa/Karyawan), `payments.view` (Admin). Kontrak: `docs/api-pembayaran.md`.
+- **Karyawan**: halaman **Pelatihan Saya** dan **Webinar Saya** hanya berisi yang sudah dibeli; **Katalog** terpisah menawarkan pelatihan/webinar yang belum dimiliki.
 - Halaman **Role & Akses** Admin menampilkan fitur Lembaga sebagai sakelar aktif: Program Lembaga Saya, Modul dan Materi, Sesi dan Live, Kelola Siswa, Voucher, Atur Harga, Profil, dan Laporan. Mematikan sakelar langsung menutup endpoint-nya (403).
 - Automated test backend (health, login berhasil/gagal, logout, profil dengan/tanpa autentikasi, role/permission, pembatasan akses).
 

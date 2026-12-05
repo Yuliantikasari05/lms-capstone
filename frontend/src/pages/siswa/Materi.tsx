@@ -1,9 +1,12 @@
-import { ArrowLeft, ChevronRight, Search, Star } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Loader2, Search, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Notice } from '../../components/ui/Notice'
 import { ErrorState, Spinner } from '../../components/ui/States'
+import { buyCourse } from '../../features/payments/checkout'
+import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
-import { fetchStudentCourses, type StudentCourse } from './studentApi'
+import { fetchStudentCourses, fetchStudentPrograms, type StudentCourse, type StudentProgram } from './studentApi'
 import { formatRating, isEnrolled, type Course } from './materiData'
 
 type Filter = 'all' | 'running' | 'done' | 'newest' | 'lembaga'
@@ -71,14 +74,41 @@ function toCourse(course: StudentCourse): Course {
 export default function SiswaMateri() {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
+  const [buying, setBuying] = useState<number | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const list = useApiData(fetchStudentCourses, [])
+  const programs = useApiData(fetchStudentPrograms, [])
 
   const allCourses = useMemo(() => (list.data ?? []).map(toCourse), [list.data])
 
   const keyword = query.trim().toLowerCase()
   const courses = applyFilter(allCourses, filter).filter((course) => course.title.toLowerCase().includes(keyword))
+  const programList = (programs.data ?? []).filter((program) => program.title.toLowerCase().includes(keyword))
 
   const enrolled = allCourses.filter(isEnrolled)
+
+  async function buy(program: StudentProgram) {
+    if (buying !== null) return
+    setBuying(program.id)
+    setNotice(null)
+    try {
+      const outcome = await buyCourse(program.id)
+      if (outcome === 'paid') {
+        setNotice({ tone: 'success', text: `Pembayaran berhasil. ${program.title} sudah terbuka.` })
+        programs.reload()
+        list.reload()
+      } else if (outcome === 'pending') {
+        setNotice({ tone: 'success', text: 'Pembayaran menunggu penyelesaian. Cek halaman Pembayaran atau ulangi pembayaran.' })
+        programs.reload()
+      } else {
+        setNotice({ tone: 'error', text: 'Pembayaran belum selesai. Anda dapat mencoba lagi.' })
+      }
+    } catch (error) {
+      setNotice({ tone: 'error', text: toApiError(error).message })
+    } finally {
+      setBuying(null)
+    }
+  }
   const stats = [
     { label: 'Total Materi', value: enrolled.length, className: 'bg-blue-100 text-blue-700' },
     { label: 'Selesai', value: enrolled.filter((course) => course.progress === 100).length, className: 'bg-emerald-50 text-emerald-600' },
@@ -120,19 +150,53 @@ export default function SiswaMateri() {
         ))}
       </div>
 
-      {list.loading && !list.data && <Spinner label="Memuat kursus…" />}
-      {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
-
-      {list.data && courses.length === 0 ? (
-        <p className="mt-12 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-500">
-          Tidak ada kursus yang cocok.
-        </p>
-      ) : (
-        <div className="mt-12 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) =>
-            course.source === 'lembaga' ? <LembagaCourseCard key={course.id} course={course} /> : <CourseCard key={course.id} course={course} />,
-          )}
+      {notice && (
+        <div className="mt-6">
+          <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Notice>
         </div>
+      )}
+
+      {filter === 'lembaga' ? (
+        <>
+          {programs.loading && !programs.data && <Spinner label="Memuat program lembaga…" />}
+          {programs.error && <ErrorState error={programs.error} onRetry={programs.reload} />}
+          {programs.data && programList.length === 0 && (
+            <p className="mt-12 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-500">
+              Belum ada program Lembaga Bimbingan yang cocok.
+            </p>
+          )}
+          {programs.data && programList.length > 0 && (
+            <div className="mt-12 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
+              {programList.map((program) => (
+                <ProgramCard
+                  key={program.id}
+                  program={program}
+                  buying={buying === program.id}
+                  onBuy={() => void buy(program)}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {list.loading && !list.data && <Spinner label="Memuat kursus…" />}
+          {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
+
+          {list.data && courses.length === 0 ? (
+            <p className="mt-12 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-500">
+              Tidak ada kursus yang cocok.
+            </p>
+          ) : (
+            <div className="mt-12 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
+              {courses.map((course) =>
+                course.source === 'lembaga' ? <LembagaCourseCard key={course.id} course={course} /> : <CourseCard key={course.id} course={course} />,
+              )}
+            </div>
+          )}
+        </>
       )}
 
       <div className="mx-auto mt-24 grid max-w-5xl gap-8 sm:grid-cols-3">
@@ -191,6 +255,66 @@ function CourseCard({ course }: { course: Course }) {
         <span className="text-xs text-slate-500">{course.owner}</span>
       </div>
     </Link>
+  )
+}
+
+/** Kartu katalog program Lembaga Bimbingan: sudah dibeli (buka materi) atau belum (beli). */
+function ProgramCard({ program, buying, onBuy }: { program: StudentProgram; buying: boolean; onBuy: () => void }) {
+  return (
+    <article className="relative flex flex-col overflow-hidden rounded-2xl bg-red-600 p-8 text-white">
+      <span className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/40 blur-2xl" aria-hidden />
+
+      <div className="relative h-52 bg-white">
+        <div className="absolute left-2.5 top-3 flex flex-wrap gap-2 text-red-600">
+          <span className="rounded-xl bg-red-600 px-6 py-2 text-white">{program.modules_count} Materi</span>
+          <span className="rounded-xl bg-red-600 px-6 py-2 text-white">Lembaga Bimbingan</span>
+        </div>
+        {program.is_enrolled && (
+          <span className="absolute bottom-3 left-2.5 rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white">
+            Sudah dibeli
+          </span>
+        )}
+      </div>
+
+      <div className="mt-5 flex items-end justify-between gap-3 border-b-2 border-white pb-1.5">
+        <div className="min-w-0">
+          <p className="truncate text-lg font-bold">{program.title}</p>
+          <p className="line-clamp-2 text-xs">{program.description ?? 'Program tambahan dari lembaga bimbingan.'}</p>
+        </div>
+        <span className="flex shrink-0 items-center gap-1 font-bold text-yellow-400">
+          <Star className="h-4 w-4 fill-current" aria-hidden />—
+        </span>
+      </div>
+
+      <div className="mt-4 flex items-center gap-4">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-xl text-slate-900" aria-hidden>
+          {program.owner.charAt(0)}
+        </span>
+        <span className="text-xs">{program.owner}</span>
+      </div>
+
+      {program.is_enrolled ? (
+        <Link
+          to={`/siswa/materials/${program.id}`}
+          className="mt-4 self-stretch rounded-xl bg-white px-8 py-3 text-center font-semibold text-red-600 hover:bg-red-50"
+        >
+          Buka Materi
+        </Link>
+      ) : (
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="rounded-xl bg-white/15 px-4 py-2 font-semibold">{program.price_label}</span>
+          <button
+            type="button"
+            onClick={onBuy}
+            disabled={buying}
+            className="flex items-center gap-2 rounded-xl bg-white px-6 py-3 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+          >
+            {buying && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {program.has_pending_payment ? 'Lanjutkan Pembayaran' : 'Beli Sekarang'}
+          </button>
+        </div>
+      )}
+    </article>
   )
 }
 

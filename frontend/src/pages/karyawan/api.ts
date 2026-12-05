@@ -74,6 +74,7 @@ export interface CertificateEligibility {
   reasons: string[]
   score: { average: number | null; minimum: number; met: boolean; graded: number; total: number }
   attendance: { percent: number | null; minimum: number; met: boolean; attended: number; total: number }
+  sessions: { met: boolean; total: number; finished: number; pending: number }
   materials: { percent: number; done: number; total: number }
 }
 
@@ -195,12 +196,14 @@ export async function fetchKaryawanCatalog(type?: KaryawanCourseType): Promise<K
   return response.data.data
 }
 
-export async function fetchKaryawanCourse(courseId: string | number): Promise<KaryawanCourseDetail> {
-  return unwrap(await api.get<{ data: KaryawanCourseDetail }>(`/karyawan/courses/${courseId}`))
+/** Pelatihan/webinar yang SUDAH dibeli Karyawan (halaman Pelatihan Saya dan Webinar Saya). */
+export async function fetchKaryawanCourses(type?: KaryawanCourseType): Promise<KaryawanCourseCard[]> {
+  const response = await api.get<{ data: KaryawanCourseCard[] }>('/karyawan/courses', { params: type ? { type } : undefined })
+  return response.data.data
 }
 
-export async function enrollKaryawanCourse(courseId: number): Promise<{ paid_amount: number }> {
-  return unwrap(await api.post<{ data: { paid_amount: number } }>(`/karyawan/courses/${courseId}/enroll`))
+export async function fetchKaryawanCourse(courseId: string | number): Promise<KaryawanCourseDetail> {
+  return unwrap(await api.get<{ data: KaryawanCourseDetail }>(`/karyawan/courses/${courseId}`))
 }
 
 export async function completeKaryawanMaterial(materialId: number): Promise<{ completed: boolean; progress: number }> {

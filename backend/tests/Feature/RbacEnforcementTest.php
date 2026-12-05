@@ -16,6 +16,7 @@ use App\Models\Institution;
 use App\Models\InstitutionPayout;
 use App\Models\Level;
 use App\Models\Material;
+use App\Models\Payment;
 use App\Models\Role;
 use App\Models\Transaction;
 use App\Models\User;
@@ -53,6 +54,8 @@ class RbacEnforcementTest extends TestCase
         'DELETE api/v1/notifications',
         'PATCH api/v1/notifications/{notification}/read',
         'DELETE api/v1/notifications/{notification}',
+        // Webhook Midtrans: tanpa login dan diverifikasi tanda tangan, bukan lewat matriks izin.
+        'POST api/v1/payments/notification',
     ];
 
     /** Status yang berarti "lolos otorisasi" (respons sukses atau galat validasi). */
@@ -180,7 +183,11 @@ class RbacEnforcementTest extends TestCase
                 fn ($f) => ['POST', "$base/karyawan/assignments/{$f->trainingAssignment->id}/submissions", ['answers' => []]],
             ],
             'karyawan.reports.view' => [fn ($f) => ['GET', "$base/karyawan/report"]],
-            'karyawan.enroll' => [fn ($f) => ['POST', "$base/karyawan/courses/{$f->training->id}/enroll"]],
+
+            // Pembayaran: role menentukan kursus yang boleh dibeli (Siswa = program lembaga, Karyawan = pelatihan).
+            'payments.checkout' => [fn ($f) => ['POST', "$base/payments/courses/".($f->actorRole === Role::SISWA ? $f->purchasableProgram->id : $f->purchasableTraining->id)]],
+            'payments.self' => [fn ($f) => ['GET', "$base/payments"]],
+            'payments.view' => [fn ($f) => ['GET', "$base/admin/payments"]],
             'karyawan.certificates.request' => [
                 fn ($f) => ['GET', "$base/karyawan/certificates"],
                 fn ($f) => ['POST', "$base/karyawan/certificates", ['course_id' => $f->training->id]],
@@ -276,7 +283,9 @@ class RbacEnforcementTest extends TestCase
             'karyawan_assignments.create' => [fn ($f) => ['POST', "$b/karyawan/assignments/{$f->trainingAssignment->id}/submissions", ['answers' => []]]],
             'karyawan_assignments.read' => [fn ($f) => ['GET', "$b/karyawan/assignments"], fn ($f) => ['GET', "$b/karyawan/assignments/{$f->trainingAssignment->id}"]],
             'karyawan_report.read' => [fn ($f) => ['GET', "$b/karyawan/report"]],
-            'karyawan_payment.create' => [fn ($f) => ['POST', "$b/karyawan/courses/{$f->training->id}/enroll"]],
+            'payment.create' => [fn ($f) => ['POST', "$b/payments/courses/".($f->actorRole === Role::SISWA ? $f->purchasableProgram->id : $f->purchasableTraining->id)]],
+            'payment.read' => [fn ($f) => ['GET', "$b/payments"]],
+            'payment_transactions.read' => [fn ($f) => ['GET', "$b/admin/payments"]],
             'certificate_request.create' => [fn ($f) => ['POST', "$b/karyawan/certificates", ['course_id' => $f->training->id]]],
             'certificate_request.read' => [fn ($f) => ['GET', "$b/karyawan/certificates"], fn ($f) => ['GET', "$b/karyawan/certificates/{$f->approvedCertificate->id}"], fn ($f) => ['GET', "$b/karyawan/certificates/{$f->approvedCertificate->id}/download"]],
             'certification.read' => [fn ($f) => ['GET', "$b/admin/certificates"]],
@@ -512,6 +521,19 @@ class RbacEnforcementTest extends TestCase
         }
         $module = CourseModule::factory()->create(['course_id' => $course->id]);
 
+        // Kandidat pembelian: kursus berbayar yang belum diikuti pelaku uji (role menentukan jenisnya).
+        $purchasableTraining = Course::factory()->training()->active()->mentoredBy($this->userWithRole(Role::MENTOR))->create();
+        $purchasableTraining->price = 100_000;
+        $purchasableTraining->save();
+        $purchasableProgram = Course::factory()->institution($this->userWithRole(Role::LEMBAGA))->active()->create();
+        $purchasableProgram->price = 100_000;
+        $purchasableProgram->save();
+
+        $payment = new Payment(['order_id' => 'RBAC-PAY-'.$n, 'amount' => 1000, 'status' => Payment::STATUS_PENDING]);
+        $payment->user_id = $actor->id;
+        $payment->course_id = $training->id;
+        $payment->save();
+
         // Forum diskusi kursus: topik dan satu balasan milik peserta (bukan pelaku uji).
         $discussion = new CourseDiscussion(['title' => 'Diskusi Fixture '.$n, 'body' => 'Isi diskusi fixture.']);
         $discussion->course_id = $course->id;
@@ -559,6 +581,10 @@ class RbacEnforcementTest extends TestCase
             'approvedCertificate' => $approvedCertificate,
             'rejectedCertificate' => $rejectedCertificate,
             'reviewCertificate' => $reviewCertificate,
+            'actorRole' => $roleKey,
+            'purchasableTraining' => $purchasableTraining,
+            'purchasableProgram' => $purchasableProgram,
+            'payment' => $payment,
         ];
     }
 
@@ -734,7 +760,7 @@ class RbacEnforcementTest extends TestCase
             'payout' => $f->payout->id, 'role' => $f->customRole->id, 'level' => $f->level->id,
             'assignment' => $f->assignment->id, 'submission' => $f->submission->id,
             'discussion' => $f->discussion->id, 'reply' => $f->reply->id,
-            'certificate' => $f->reviewCertificate->id,
+            'certificate' => $f->reviewCertificate->id, 'payment' => $f->payment->id,
         ];
 
         foreach ($names as $name) {
@@ -788,6 +814,11 @@ class RbacEnforcementTest extends TestCase
             // (peran Siswa/Karyawan/Lembaga), sama seperti batas kepemilikan pada Policy: Admin pun
             // tidak boleh membaca data orang lain lewat rute itu.
             if (str_starts_with($uri, '/api/v1/siswa/') || str_starts_with($uri, '/api/v1/karyawan/') || str_starts_with($uri, '/api/v1/lembaga/')) {
+                continue;
+            }
+
+            // Checkout dan riwayat pembayaran juga swa-layan: hanya untuk pembeli (Siswa/Karyawan), bukan Admin.
+            if ($uri === '/api/v1/payments' || str_starts_with($uri, '/api/v1/payments/')) {
                 continue;
             }
 

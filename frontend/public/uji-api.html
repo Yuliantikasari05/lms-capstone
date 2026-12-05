@@ -442,34 +442,58 @@ $('pBody').onclick = (e) => { const b = e.target.closest('button'); if (!b) retu
 }); };
 
 /* ---------- pengaturan: role dan akses ---------- */
-let catalog = [];
+let rdata = null, rgranted = new Set(), rfilter = '';
 async function loadRoles() {
   state.rLoaded = true;
-  const [r, c] = await Promise.all([api('GET', '/settings/roles'), api('GET', '/settings/permissions')]);
-  catalog = c.data; const s = r.summary;
+  const r = await api('GET', '/settings/roles'); const s = r.summary;
   $('rStats').innerHTML = stat('Total Role', s.total_roles) + stat('Total Pengguna', s.total_users) + stat('Role Custom', s.custom_roles);
   $('rList').innerHTML = r.data.map((x) => '<button class="rolebtn ' + (state.role === x.id ? 'on' : '') + '" data-id="' + x.id + '">' + esc(x.name) + ' <span class="mut">(' + x.users_count + ' pengguna' + (x.is_system ? ', System' : ', Custom') + ')</span></button>').join('');
   if (state.role) await showRole(state.role);
 }
 async function showRole(id) {
-  state.role = id;
+  state.role = id; rfilter = '';
   document.querySelectorAll('#rList .rolebtn').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === Number(id)));
-  const r = (await api('GET', '/settings/roles/' + id)).data;
-  const have = new Set(r.permissions), req = new Set(r.required_permissions);
-  let html = '<div class="row" style="justify-content:space-between"><div><b>' + esc(r.name) + '</b> <span class="mut">' + esc(r.slug) + '</span>' + (r.is_locked ? ' <span class="lock">(dikunci: izin Admin tidak dapat diubah)</span>' : '') + '</div><div class="row">' +
-    '<button id="rSave"' + (r.is_locked ? ' disabled' : '') + '>Simpan Perubahan</button>' + (r.is_system ? '' : '<button class="del" id="rDelete">Hapus role</button>') + '</div></div>';
-  html += catalog.map((g) => '<div class="mod">' + esc(g.module) + '</div><table><thead><tr><th>Izin</th><th>Aksi</th><th></th></tr></thead><tbody>' + g.permissions.map((p) => {
-    const locked = r.is_locked || (p.admin_only && !have.has(p.slug)) || req.has(p.slug);
-    return '<tr><td>' + esc(p.name) + '<br><span class="mut">' + esc(p.slug) + '</span></td><td>' + esc(p.action) + '</td><td><input type="checkbox" data-slug="' + esc(p.slug) + '"' + (have.has(p.slug) ? ' checked' : '') + (locked ? ' disabled' : '') + '>' + (p.admin_only && !r.is_locked ? ' <span class="lock">khusus Admin</span>' : '') + (req.has(p.slug) ? ' <span class="lock">wajib</span>' : '') + '</td></tr>';
-  }).join('') + '</tbody></table>').join('');
-  $('rDetail').innerHTML = html;
+  rdata = await api('GET', '/settings/roles/' + id);
+  rgranted = new Set(rdata.data.permissions);
+  const d = rdata.data;
+  $('rDetail').innerHTML = '<div class="row" style="justify-content:space-between"><div><b>' + esc(d.name) + '</b> <span class="mut">' + (d.is_system ? 'System Role - tidak dapat dihapus' : 'Role khusus') + ' • ' + d.users_count + ' pengguna</span></div><div class="row">' +
+    '<button id="rSave">Simpan Perubahan</button>' + (d.is_system ? '<button class="sec" id="rReset">Atur ulang ke bawaan</button>' : '<button class="del" id="rDelete">Hapus role</button>') + '</div></div>' +
+    '<div style="margin:10px 0"><input id="rSearch" placeholder="Cari permission" style="width:100%"></div><div id="rMatrix"></div>';
+  $('rSearch').oninput = (e) => { rfilter = e.target.value.trim().toLowerCase(); renderMatrix(); };
+  renderMatrix();
 }
+function editableSlugs(mod) {
+  const out = new Set();
+  mod.activities.forEach((a) => a.cells.forEach((c) => { if (c.editable && c.slug) out.add(c.slug); }));
+  return [...out];
+}
+function renderMatrix() {
+  const cols = rdata.columns, head = { create: 'C', read: 'R', update: 'U', delete: 'D' };
+  $('rMatrix').innerHTML = rdata.matrix.map((m) => {
+    const rows = m.activities.filter((a) => !rfilter || (a.label + ' ' + a.description + ' ' + a.cells.map((c) => c.slug || '').join(' ')).toLowerCase().includes(rfilter));
+    if (!rows.length) return '';
+    const slugs = editableSlugs(m), all = slugs.length > 0 && slugs.every((x) => rgranted.has(x));
+    return '<div class="mod row" style="justify-content:space-between"><span>' + esc(m.name) + '</span><label style="flex-direction:row;align-items:center;gap:6px">Semua <input type="checkbox" data-module="' + esc(m.key) + '"' + (all ? ' checked' : '') + (slugs.length ? '' : ' disabled') + '></label></div>' +
+      '<table><thead><tr><th>Aktivitas</th>' + cols.map((c) => '<th style="text-align:center;width:70px">' + head[c] + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map((a) => '<tr><td>' + esc(a.label) + (a.scope === 'own' ? ' <span class="lock">(hanya data milik sendiri)</span>' : '') + '<br><span class="mut" style="font-size:12px">' + esc(a.description) + '</span></td>' +
+        a.cells.map((c) => {
+          let inner = '';
+          if (c.state === 'unavailable') inner = '<span class="lock" title="' + esc(c.reason) + '">belum tersedia</span>';
+          else if (c.state === 'locked') inner = '<input type="checkbox" checked disabled title="Wajib">';
+          else if (c.slug) inner = '<input type="checkbox" data-slug="' + esc(c.slug) + '"' + (rgranted.has(c.slug) ? ' checked' : '') + ' title="' + esc(c.slug) + (c.shared ? ' (bergerak bersama sel lain)' : '') + (c.sensitive ? ' - sensitif' : '') + '">' + (c.sensitive ? '<span title="Sensitif">⚠</span>' : '');
+          return '<td style="text-align:center">' + inner + '</td>';
+        }).join('') + '</tr>').join('') + '</tbody></table>';
+  }).join('') || '<span class="mut">Tidak ada aktivitas yang cocok.</span>';
+}
+$('rDetail').onchange = (e) => {
+  const t = e.target;
+  if (t.dataset.slug) { t.checked ? rgranted.add(t.dataset.slug) : rgranted.delete(t.dataset.slug); renderMatrix(); }
+  if (t.dataset.module) { const mod = rdata.matrix.find((m) => m.key === t.dataset.module); editableSlugs(mod).forEach((x) => t.checked ? rgranted.add(x) : rgranted.delete(x)); renderMatrix(); }
+};
 $('rList').onclick = (e) => { const b = e.target.closest('button'); if (b) run(() => showRole(Number(b.dataset.id))); };
 $('rDetail').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; run(async () => {
-  if (b.id === 'rSave') {
-    const slugs = [...$('rDetail').querySelectorAll('input[type=checkbox]')].filter((x) => x.checked).map((x) => x.dataset.slug);
-    const r = await api('PATCH', '/settings/roles/' + state.role, { permissions: slugs }); say(r.message + ' (' + r.data.permissions_count + ' izin)', true); await loadRoles();
-  }
+  if (b.id === 'rSave') { const r = await api('PATCH', '/settings/roles/' + state.role, { permissions: [...rgranted] }); say(r.message + ' (' + r.data.permissions_count + ' izin)', true); await loadRoles(); }
+  if (b.id === 'rReset') { if (!confirm('Kembalikan izin role ini ke pengaturan awal?')) return; const r = await api('POST', '/settings/roles/' + state.role + '/reset'); say(r.message, true); await loadRoles(); }
   if (b.id === 'rDelete') { if (!confirm('Hapus role ini?')) return; const r = await api('DELETE', '/settings/roles/' + state.role); say(r.message, true); state.role = null; $('rDetail').innerHTML = '<span class="mut">Pilih role di sebelah kiri.</span>'; await loadRoles(); }
 }); };
 $('rNew').onclick = () => run(async () => { const r = await api('POST', '/settings/roles', { name: $('rNewName').value }); say(r.message, true); $('rNewName').value = ''; state.role = r.data.id; await loadRoles(); });
