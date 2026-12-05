@@ -84,7 +84,11 @@ final class CertificateEligibility
             ->count();
 
         $attendancePercent = $elapsed->isEmpty() ? null : (int) round($attended / $elapsed->count() * 100);
-        $sessionsCompleted = $unfinished->isEmpty();
+
+        // Webinar adalah acara terjadwal: tanpa satu pun sesi berarti acara belum pernah dilaksanakan,
+        // jadi sertifikat tidak boleh terbit walau materi dan evaluasi sudah selesai.
+        $webinarNotHeld = $course->type === Course::TYPE_WEBINAR && $sessions->isEmpty();
+        $sessionsCompleted = $unfinished->isEmpty() && ! $webinarNotHeld;
         $attendanceMet = $sessionsCompleted
             && (($elapsed->isEmpty()) || ($attendancePercent !== null && $attendancePercent >= $minAttendance));
 
@@ -105,7 +109,9 @@ final class CertificateEligibility
                     .($average === null ? 'belum ada nilai' : $average).').',
             };
         }
-        if (! $sessionsCompleted) {
+        if ($webinarNotHeld) {
+            $reasons[] = 'Sertifikat dapat diajukan setelah webinar dilaksanakan. Belum ada sesi webinar yang dijadwalkan.';
+        } elseif (! $sessionsCompleted) {
             $reasons[] = 'Sertifikat dapat diajukan setelah seluruh sesi selesai. Masih ada '
                 .$unfinished->count().' sesi yang belum berlangsung dari total '.$sessions->count().' sesi.';
         } elseif (! $attendanceMet) {
@@ -113,7 +119,7 @@ final class CertificateEligibility
         }
 
         return [
-            'eligible' => $materialsMet && $scoreMet && $attendanceMet,
+            'eligible' => $materialsMet && $scoreMet && $attendanceMet && $sessionsCompleted,
             'reasons' => $reasons,
             'score' => [
                 'average' => $average,

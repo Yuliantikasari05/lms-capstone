@@ -362,4 +362,67 @@ class CertificateApiTest extends TestCase
             ->assertJsonPath('data.certificate.eligibility.attendance.met', false)
             ->assertJsonPath('data.certificate.eligibility.materials.met', true);
     }
+
+    /** Webinar tanpa sesi belum pernah dilaksanakan, jadi sertifikat belum boleh diajukan. */
+    public function test_webinar_tanpa_sesi_belum_boleh_diajukan_sertifikat(): void
+    {
+        $webinar = Course::factory()->webinar()->active()->mentoredBy($this->mentor)->create([
+            'title' => 'Webinar Tanpa Jadwal',
+        ]);
+
+        Enrollment::factory()->create([
+            'course_id' => $webinar->id,
+            'user_id' => $this->employee->id,
+            'status' => Enrollment::STATUS_ACTIVE,
+        ]);
+
+        $assignment = new Assignment([
+            'title' => 'Evaluasi Webinar',
+            'kind' => Assignment::KIND_EXAM,
+            'max_score' => 100,
+            'status' => Assignment::STATUS_APPROVED,
+            'is_active' => true,
+        ]);
+        $assignment->course_id = $webinar->id;
+        $assignment->created_by = $this->mentor->id;
+        $assignment->save();
+
+        AssignmentSubmission::query()->create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $this->employee->id,
+            'submitted_at' => now()->subDay(),
+            'status' => AssignmentSubmission::STATUS_GRADED,
+            'score' => 90,
+            'graded_at' => now()->subDay(),
+        ]);
+
+        $response = $this->as($this->employee)
+            ->postJson('/api/v1/karyawan/certificates', ['course_id' => $webinar->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['certificate']);
+
+        $this->assertStringContainsString('Belum ada sesi webinar', $response->json('errors.certificate.0'));
+        $this->assertDatabaseCount('certificates', 0);
+
+        // Setelah sesi dijadwalkan dan selesai, sertifikat baru bisa diajukan.
+        $session = new ClassSession([
+            'title' => 'Sesi Webinar',
+            'starts_at' => now()->subDays(2),
+            'ends_at' => now()->subDays(2)->addHours(2),
+            'mode' => ClassSession::MODE_ONLINE,
+            'status' => ClassSession::STATUS_SCHEDULED,
+        ]);
+        $session->course_id = $webinar->id;
+        $session->save();
+
+        SessionAttendance::query()->create([
+            'class_session_id' => $session->id,
+            'user_id' => $this->employee->id,
+            'joined_at' => $session->starts_at,
+        ]);
+
+        $this->as($this->employee)
+            ->postJson('/api/v1/karyawan/certificates', ['course_id' => $webinar->id])
+            ->assertCreated();
+    }
 }
