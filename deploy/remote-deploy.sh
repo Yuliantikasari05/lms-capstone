@@ -17,7 +17,11 @@ composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
 # Jika migrasi gagal, skrip berhenti di sini dan rilis lama tetap aktif.
 php artisan migrate --force
-php artisan optimize
+
+# Cache manual (tanpa view:cache, karena API ini tidak punya folder resources/views).
+php artisan config:cache
+php artisan route:cache
+php artisan event:cache
 chmod -R g+w bootstrap/cache
 
 # Ganti rilis aktif secara atomik.
