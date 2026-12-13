@@ -4,7 +4,7 @@ import { loadSnap, payWithSnap } from './snap'
 
 /*
  * Alur beli satu kursus: buat tagihan -> tampilkan Snap -> selaraskan status dengan Midtrans.
- * Bila kunci Midtrans belum diisi (mode simulasi), backend langsung melunasi tagihan.
+ * Tidak ada pelunasan otomatis: status "paid" hanya muncul setelah Midtrans menyatakan lunas.
  */
 
 export type CheckoutOutcome = 'paid' | 'pending' | 'closed' | 'failed'
@@ -17,9 +17,8 @@ export async function buyCourse(courseId: number): Promise<CheckoutOutcome> {
     throw new ApiError('Tagihan tidak memiliki token pembayaran. Coba lagi beberapa saat lagi.', 'unknown')
   }
 
-  if (gateway.simulated) return 'paid'
-  if (!gateway.client_key) {
-    throw new ApiError('Client key Midtrans belum diatur di server.', 'server')
+  if (!gateway.ready || !gateway.client_key) {
+    throw new ApiError('Pembayaran belum siap: kunci Midtrans belum diatur di server.', 'server')
   }
 
   try {

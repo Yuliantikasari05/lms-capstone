@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\Student\MaterialProgressController;
 use App\Http\Controllers\Api\V1\Student\SessionJoinController;
 use App\Http\Controllers\Api\V1\Student\StudentAssignmentController;
@@ -38,6 +39,7 @@ Route::post('siswa/assignments/{assignment}/submissions', [StudentAssignmentCont
 
 // Jadwal, sesi bimbingan, dan kehadiran.
 Route::get('siswa/schedule', StudentScheduleController::class)->middleware('permission:schedule.view');
+Route::get('siswa/attendance', MyAttendanceController::class)->middleware('permission:schedule.view');
 Route::post('siswa/sessions/{session}/join', SessionJoinController::class)->middleware('permission:schedule.join');
 
 // Laporan dan papan peringkat.

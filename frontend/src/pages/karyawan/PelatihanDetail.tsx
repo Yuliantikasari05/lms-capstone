@@ -4,7 +4,8 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
-import { API_BASE_URL, toApiError } from '../../lib/api'
+import { toApiError } from '../../lib/api'
+import { openMaterialFile } from '../../features/courses/materialFile'
 import { useApiData } from '../../lib/useApiData'
 import { buyCourse } from '../../features/payments/checkout'
 import { completeKaryawanMaterial, fetchKaryawanCourse, requestKaryawanCertificate } from './api'
@@ -110,7 +111,7 @@ export default function KaryawanPelatihanDetail() {
     }
 
     if (material.hasFile) {
-      window.open(`${API_BASE_URL}/materials/${material.id}/file`, '_blank', 'noopener')
+      void openMaterialFile(material.id).catch(() => window.alert('Materi tidak dapat dibuka. Coba lagi.'))
     } else if (material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener')
     }

@@ -1,5 +1,4 @@
 import type { Course, CourseModule, CourseType, Material } from '../../features/courses/types'
-import { API_BASE_URL } from '../../lib/api'
 import type { CourseMaterialPreview, CourseModulePreview, MentorCoursePreview } from './courseData'
 
 /** Ringkasan kursus untuk kartu di halaman Kursus Saya. */
@@ -8,6 +7,8 @@ export interface MentorCourseCard {
   title: string
   description: string
   type: CourseType
+  status: 'draft' | 'active' | 'inactive'
+  statusLabel: string
   students: number
   sessions: number
   modules: number
@@ -25,6 +26,8 @@ export function toCourseCard(course: Course): MentorCourseCard {
     title: course.title,
     description: course.description ?? '',
     type: course.type,
+    status: course.status,
+    statusLabel: course.status_label,
     students: course.participants_count ?? 0,
     sessions: course.sessions_count ?? 0,
     modules: course.modules_count ?? 0,
@@ -41,8 +44,8 @@ function toMaterialPreview(material: Material): CourseMaterialPreview {
     durationMinutes: material.duration_minutes,
     xpPoints: material.xp_points,
     externalUrl: material.external_url,
-    // File materi bersifat privat: hanya bisa diambil lewat endpoint ber-otorisasi ini.
-    fileUrl: material.has_file ? `${API_BASE_URL}/materials/${material.id}/file` : null,
+    // Penanda ada berkas; URL-nya dibuka lewat helper blob ber-otorisasi (bukan tautan API mentah).
+    fileUrl: material.has_file ? `material:${material.id}` : null,
     fileName: material.file?.name ?? null,
     fileSize: material.file?.size ?? null,
   }

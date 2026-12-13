@@ -21,8 +21,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Alur pembayaran satu pintu untuk Siswa (program Lembaga Bimbingan) dan Karyawan (pelatihan/webinar).
  *
- * - checkout() membuat tagihan + token Snap (atau langsung lunas bila kursus gratis, atau mode simulasi
- *   ketika kunci Midtrans belum diisi di lingkungan lokal).
+ * - checkout() membuat tagihan + token Snap (kursus gratis langsung lunas tanpa gateway).
+ *   Tanpa kunci Midtrans, checkout ditolak — tidak ada pelunasan otomatis.
  * - settle() mengaktifkan enrollment, mencatat pendapatan di `transactions`, dan mengirim notifikasi.
  *   Idempoten menurut `order_id`, sehingga webhook yang datang dua kali tidak menggandakan apa pun.
  * - Dana masuk ke platform; bagian lembaga dihitung saat transaksi dan dicairkan terpisah
@@ -106,19 +106,15 @@ class PaymentService
         }
 
         if (! $this->gateway->isConfigured()) {
-            // Mode simulasi hanya untuk local/testing. Di produksi, jangan pernah memberi akses gratis
-            // karena kunci Midtrans belum diatur.
-            if (! app()->environment(['local', 'testing'])) {
-                $payment->status = Payment::STATUS_FAILED;
-                $payment->failure_reason = 'MIDTRANS_SERVER_KEY belum diatur.';
-                $payment->save();
+            // Tidak ada mode simulasi: tagihan tidak pernah dilunasi otomatis saat tombol diklik.
+            // Tanpa kunci Midtrans, checkout ditolak agar status pembayaran tidak pernah palsu.
+            $payment->status = Payment::STATUS_FAILED;
+            $payment->failure_reason = 'MIDTRANS_SERVER_KEY belum diatur.';
+            $payment->save();
 
-                throw ValidationException::withMessages([
-                    'payment' => ['Pembayaran belum tersedia: Server Key Midtrans belum diatur di server.'],
-                ]);
-            }
-
-            return $this->settle($payment, ['simulated' => true], 'simulation');
+            throw ValidationException::withMessages([
+                'payment' => ['Pembayaran belum tersedia: Server Key Midtrans belum diatur di server.'],
+            ]);
         }
 
         $this->attachSnapToken($payment, $course, $buyer);
@@ -229,14 +225,14 @@ class PaymentService
         return $payment->refresh();
     }
 
-    /** @return array{client_key:string|null,is_production:bool,snap_script_url:string,simulated:bool} */
+    /** @return array{client_key:string|null,is_production:bool,snap_script_url:string,ready:bool} */
     public function gatewayMeta(): array
     {
         return [
             'client_key' => $this->gateway->clientKey(),
             'is_production' => $this->gateway->isProduction(),
             'snap_script_url' => $this->gateway->snapScriptUrl(),
-            'simulated' => ! $this->gateway->isConfigured(),
+            'ready' => $this->gateway->isConfigured(),
         ];
     }
 

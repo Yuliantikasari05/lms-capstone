@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\CourseModuleController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\MaterialController;
 use App\Http\Controllers\Api\V1\MentorSummaryController;
+use App\Http\Controllers\Api\V1\SessionAttendanceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -57,6 +58,10 @@ Route::get('sessions/{session}', [ClassSessionController::class, 'show']);
 Route::patch('sessions/{session}', [ClassSessionController::class, 'update']);
 Route::delete('sessions/{session}', [ClassSessionController::class, 'destroy']);
 Route::get('sessions/{session}/meeting-link', [ClassSessionController::class, 'meetingLink']);
+
+// Absensi sesi: daftar peserta terdaftar dan penyimpanan status oleh Mentor pengampu atau Admin.
+Route::get('sessions/{session}/attendances', [SessionAttendanceController::class, 'index'])->middleware('permission:attendance.view');
+Route::put('sessions/{session}/attendances', [SessionAttendanceController::class, 'update'])->middleware('permission:attendance.manage');
 
 // Forum diskusi kursus. Pembaca boleh membalas/menyukai; Mentor hanya mengubah/menghapus tulisannya sendiri.
 Route::get('courses/{course}/discussions', [CourseDiscussionController::class, 'index']);

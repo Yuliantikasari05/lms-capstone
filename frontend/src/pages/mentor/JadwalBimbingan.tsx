@@ -1,9 +1,10 @@
-import { Ban, CalendarDays, Clock3, ExternalLink, MapPin, Pencil, Plus, Search, Trash2, Users, Video } from 'lucide-react'
+import { Ban, CalendarDays, ClipboardCheck, Clock3, ExternalLink, MapPin, Pencil, Plus, Search, Trash2, Users, Video } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
+import { AttendanceDialog } from '../../features/attendance/AttendanceDialog'
 import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import { courseAudience } from './courseData'
@@ -81,6 +82,7 @@ export default function MentorJadwalBimbingan() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [editingSession, setEditingSession] = useState<MentorSession | null>(null)
+  const [attendanceSession, setAttendanceSession] = useState<MentorSession | null>(null)
   const [cancellingSession, setCancellingSession] = useState<MentorSession | null>(null)
   const [cancellationReason, setCancellationReason] = useState('')
   const [cancellationError, setCancellationError] = useState('')
@@ -327,6 +329,15 @@ export default function MentorJadwalBimbingan() {
                         </span>
                       )}
                       <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setAttendanceSession(session)}
+                          aria-label={`Isi absensi sesi ${session.title}`}
+                          title="Isi absensi"
+                          className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[10px] font-semibold text-brand-700 hover:bg-brand-100"
+                        >
+                          <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />Absensi
+                        </button>
                         {session.status !== 'Dibatalkan' && (
                           <button type="button" onClick={() => openCancellationDialog(session)} aria-label={`Batalkan sesi ${session.title}`} title="Batalkan sesi" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
                             <Ban className="h-4 w-4" aria-hidden />
@@ -391,6 +402,12 @@ export default function MentorJadwalBimbingan() {
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
         </form>
       </Modal>
+
+      <AttendanceDialog
+        sessionId={attendanceSession?.id ?? null}
+        title={attendanceSession ? `${attendanceSession.title} · ${courseById.get(attendanceSession.courseId)?.title ?? ''}` : undefined}
+        onClose={() => setAttendanceSession(null)}
+      />
 
       <Modal
         open={cancellingSession !== null}

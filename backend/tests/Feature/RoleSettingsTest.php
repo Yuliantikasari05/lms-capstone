@@ -94,7 +94,7 @@ class RoleSettingsTest extends TestCase
     {
         $response = $this->asAdmin()->getJson($this->url(Role::MENTOR))->assertOk()
             ->assertJsonPath('data.slug', 'mentor')
-            ->assertJsonPath('data.permissions', ['assignments.grade', 'assignments.manage', 'assignments.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor'])
+            ->assertJsonPath('data.permissions', ['assignments.grade', 'assignments.manage', 'assignments.view', 'attendance.manage', 'attendance.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor'])
             ->assertJsonPath('data.required_permissions', ['dashboard.mentor'])
             ->assertJsonPath('columns', ['create', 'read', 'update', 'delete']);
 
@@ -323,11 +323,11 @@ class RoleSettingsTest extends TestCase
 
         $this->asAdmin()->postJson($this->url(Role::MENTOR, '/reset'))->assertOk()
             ->assertJsonPath('message', 'Izin role dikembalikan ke pengaturan awal.')
-            ->assertJsonPath('data.permissions', ['assignments.grade', 'assignments.manage', 'assignments.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor']);
+            ->assertJsonPath('data.permissions', ['assignments.grade', 'assignments.manage', 'assignments.view', 'attendance.manage', 'attendance.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor']);
 
         $log = $this->lastLog('role.reset');
         $this->assertSame(
-            ['assignments.grade', 'assignments.manage', 'assignments.view', 'content.manage', 'courses.create', 'courses.update'],
+            ['assignments.grade', 'assignments.manage', 'assignments.view', 'attendance.manage', 'attendance.view', 'content.manage', 'courses.create', 'courses.update'],
             $log->changes['permissions_added'],
         );
     }
@@ -551,7 +551,7 @@ class RoleSettingsTest extends TestCase
 
         $this->artisan('lms:reset-role-permissions', ['--role' => 'mentor', '--force' => true])->assertSuccessful();
 
-        $this->assertSame(['assignments.grade', 'assignments.manage', 'assignments.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor'], $this->permissionsOf(Role::MENTOR));
+        $this->assertSame(['assignments.grade', 'assignments.manage', 'assignments.view', 'attendance.manage', 'attendance.view', 'content.manage', 'courses.create', 'courses.update', 'courses.view', 'dashboard.mentor'], $this->permissionsOf(Role::MENTOR));
     }
 
     public function test_the_reset_command_validates_its_arguments(): void

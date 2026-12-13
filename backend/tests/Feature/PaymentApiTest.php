@@ -12,11 +12,12 @@ use App\Models\Role;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Modul pembayaran: checkout (mode simulasi tanpa kunci Midtrans), webhook bertanda tangan,
- * pembatasan role/kepemilikan, dan ringkasan Admin.
+ * Modul pembayaran: checkout Snap sungguhan (gateway di-fake), webhook bertanda tangan,
+ * penolakan saat kunci Midtrans belum diatur, pembatasan role/kepemilikan, dan ringkasan Admin.
  */
 class PaymentApiTest extends TestCase
 {
@@ -41,8 +42,8 @@ class PaymentApiTest extends TestCase
         parent::setUp();
         $this->seedRbac();
 
-        // Mode simulasi: tidak ada kunci Midtrans pada pengujian, jadi checkout langsung lunas.
-        config(['lms.midtrans.server_key' => null, 'lms.midtrans.client_key' => null]);
+        // Bawaan: kunci Midtrans kosong. Checkout harus ditolak, bukan dilunasi otomatis.
+        config(['lms.midtrans.server_key' => null, 'lms.midtrans.client_key' => null, 'lms.midtrans.signature_key' => null]);
 
         $this->mentor = $this->userWithRole(Role::MENTOR);
         $this->employee = $this->userWithRole(Role::KARYAWAN);
@@ -99,16 +100,58 @@ class PaymentApiTest extends TestCase
         return $this->actingAs($user, 'web');
     }
 
+    /** Aktifkan gateway palsu: Snap mengembalikan token, status pelunasan lewat webhook bertanda tangan. */
+    private function configureGateway(): void
+    {
+        config([
+            'lms.midtrans.server_key' => 'SB-Mid-server-uji',
+            'lms.midtrans.client_key' => 'SB-Mid-client-uji',
+            'lms.midtrans.signature_key' => 'SB-Mid-server-uji',
+            'lms.midtrans.is_production' => false,
+        ]);
+
+        Http::fake([
+            '*api.sandbox.midtrans.com/snap/v1/transactions*' => Http::response([
+                'token' => 'snap-uji',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-uji',
+            ], 201),
+        ]);
+    }
+
+    /** Kirim notifikasi pelunasan yang tanda tangannya sah untuk order tersebut. */
+    private function settle(string $orderId, int $amount): void
+    {
+        $gross = number_format($amount, 2, '.', '');
+
+        $this->postJson('/api/v1/payments/notification', [
+            'order_id' => $orderId,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'payment_type' => 'qris',
+            'transaction_id' => 'trx-'.$orderId,
+            'signature_key' => hash('sha512', $orderId.'200'.$gross.'SB-Mid-server-uji'),
+        ])->assertOk();
+    }
+
     public function test_karyawan_membeli_pelatihan_lewat_checkout_dan_mendapat_akses(): void
     {
+        $this->configureGateway();
+
         $response = $this->as($this->employee)
             ->postJson("/api/v1/payments/courses/{$this->training->id}")
-            ->assertCreated()
-            ->assertJsonPath('data.status', Payment::STATUS_PAID)
+            ->assertOk()
+            ->assertJsonPath('data.status', Payment::STATUS_PENDING)
             ->assertJsonPath('data.amount', 150000)
-            ->assertJsonPath('meta.simulated', true);
+            ->assertJsonPath('data.snap_token', 'snap-uji')
+            ->assertJsonPath('meta.ready', true);
 
         $orderId = $response->json('data.order_id');
+
+        // Akses baru terbuka setelah Midtrans menyatakan lunas, bukan saat tombol bayar diklik.
+        $this->assertDatabaseMissing('enrollments', ['course_id' => $this->training->id, 'user_id' => $this->employee->id, 'status' => Enrollment::STATUS_ACTIVE]);
+        $this->settle($orderId, 150000);
 
         $this->assertDatabaseHas('payments', ['order_id' => $orderId, 'user_id' => $this->employee->id, 'status' => Payment::STATUS_PAID]);
         $this->assertDatabaseHas('enrollments', [
@@ -129,14 +172,30 @@ class PaymentApiTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_checkout_tanpa_kunci_midtrans_ditolak_tanpa_melunasi(): void
+    {
+        $this->as($this->employee)
+            ->postJson("/api/v1/payments/courses/{$this->training->id}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('payment');
+
+        $this->assertDatabaseMissing('payments', ['user_id' => $this->employee->id, 'status' => Payment::STATUS_PAID]);
+        $this->assertDatabaseMissing('enrollments', ['course_id' => $this->training->id, 'user_id' => $this->employee->id, 'status' => Enrollment::STATUS_ACTIVE]);
+    }
+
     public function test_siswa_membeli_program_lembaga_dan_bagi_hasil_dicatat(): void
     {
+        $this->configureGateway();
+
         $response = $this->as($this->student)
             ->postJson("/api/v1/payments/courses/{$this->program->id}")
-            ->assertCreated()
-            ->assertJsonPath('data.status', Payment::STATUS_PAID);
+            ->assertOk()
+            ->assertJsonPath('data.status', Payment::STATUS_PENDING);
 
-        $transaction = Transaction::query()->where('reference', $response->json('data.order_id'))->firstOrFail();
+        $orderId = $response->json('data.order_id');
+        $this->settle($orderId, 250000);
+
+        $transaction = Transaction::query()->where('reference', $orderId)->firstOrFail();
         $this->assertSame($this->institution->id, $transaction->institution_id);
         $this->assertSame(80, $transaction->institution_share_percent);
         $this->assertSame(200000, $transaction->institution_amount);
@@ -207,7 +266,9 @@ class PaymentApiTest extends TestCase
 
     public function test_riwayat_pembayaran_hanya_milik_sendiri(): void
     {
-        $response = $this->as($this->employee)->postJson("/api/v1/payments/courses/{$this->training->id}")->assertCreated();
+        $this->configureGateway();
+
+        $response = $this->as($this->employee)->postJson("/api/v1/payments/courses/{$this->training->id}")->assertOk();
         $paymentId = $response->json('data.id');
 
         $this->as($this->employee)->getJson('/api/v1/payments')->assertOk()->assertJsonCount(1, 'data');
@@ -217,8 +278,13 @@ class PaymentApiTest extends TestCase
 
     public function test_admin_melihat_seluruh_pembayaran_dan_ringkasan_bagi_hasil(): void
     {
-        $this->as($this->employee)->postJson("/api/v1/payments/courses/{$this->training->id}")->assertCreated();
-        $this->as($this->student)->postJson("/api/v1/payments/courses/{$this->program->id}")->assertCreated();
+        $this->configureGateway();
+
+        $trainingOrder = $this->as($this->employee)->postJson("/api/v1/payments/courses/{$this->training->id}")->assertOk()->json('data.order_id');
+        $this->settle($trainingOrder, 150000);
+
+        $programOrder = $this->as($this->student)->postJson("/api/v1/payments/courses/{$this->program->id}")->assertOk()->json('data.order_id');
+        $this->settle($programOrder, 250000);
 
         $admin = $this->userWithRole(Role::ADMIN);
 

@@ -18,6 +18,23 @@ Dua lapis, sesuai docs: **permission** (izin umum role) dan **kepemilikan** (Cou
 | Modul, materi, sesi | `content.manage` | ya | hanya miliknya | hanya miliknya |
 | Lihat peserta | `courses.view` | semua kursus | hanya kursus yang diampu | - |
 | Tambah/cabut peserta | `enrollments.manage` | ya | tidak | - |
+| Absensi sesi | `attendance.view` (baca), `attendance.manage` (isi) | semua sesi | hanya sesi kursus yang diampu | - |
+
+## Absensi sesi
+
+Setiap sesi punya absensi untuk tiap peserta yang terdaftar aktif. Mentor mengisi lewat halaman
+**Jadwal Bimbingan**; Admin lewat menu **Absensi** (boleh mengoreksi isian Mentor).
+
+| Metode | Path | Izin | Keterangan |
+|---|---|---|---|
+| GET | `/api/v1/sessions/{session}/attendances` | `attendance.view` | Daftar peserta + status + rekap; `meta.can_manage` |
+| PUT | `/api/v1/sessions/{session}/attendances` | `attendance.manage` | Body `{ records: [{ user_id, status, note }] }` |
+| GET | `/api/v1/siswa/attendance` | `schedule.view` | Absensi milik Siswa sendiri |
+| GET | `/api/v1/karyawan/attendance` | `karyawan.learning.view` | Absensi milik Karyawan sendiri |
+
+Status: `hadir`, `izin`, `sakit`, `alpa`. Status `null` menghapus catatan (kembali "belum diisi").
+Peserta di luar enrollment aktif ditolak `422`. Profil peserta di menu Mentor menampilkan rekap
+absensi dari `GET /courses/{course}/enrollments/{learner}/progress` (field `attendance`, `attendance_summary`).
 
 Mentor sudah memegang izin bawaannya (`courses.view`, `courses.create`, `courses.update`, `content.manage`), sehingga halaman Kursus Saya dapat memakai endpoint ini; kepemilikan tetap membatasi ke kursus yang diampu. Izin Lembaga baru diberikan saat tahap 4 dikerjakan.
 

@@ -7,8 +7,9 @@ import { Field, inputClass } from '../../../components/ui/Field'
 import { Modal } from '../../../components/ui/Modal'
 import { Notice } from '../../../components/ui/Notice'
 import { EmptyState, ErrorState, Spinner } from '../../../components/ui/States'
-import { API_BASE_URL, api, toApiError } from '../../../lib/api'
+import { api, toApiError } from '../../../lib/api'
 import { useApiData } from '../../../lib/useApiData'
+import { openMaterialFile } from '../materialFile'
 import type { ApiMessage } from '../../../types'
 import type { Course, CourseModule, Material } from '../types'
 import { formatFileSize } from '../utils'
@@ -46,10 +47,15 @@ function materialMeta(m: Material): string {
   return parts.join(' · ')
 }
 
-/** Membuka materi: file lewat endpoint berizin, selain itu tautan luar (di tab baru). */
+/** Membuka materi: file lewat endpoint berizin (blob), selain itu tautan luar (di tab baru). */
 function openMaterial(m: Material) {
-  const url = m.has_file ? `${API_BASE_URL}/materials/${m.id}/file` : m.external_url
-  if (url) window.open(url, '_blank', 'noopener,noreferrer')
+  if (m.has_file) {
+    void openMaterialFile(m.id).catch((error: unknown) => window.alert(toApiError(error).message))
+
+    return
+  }
+
+  if (m.external_url) window.open(m.external_url, '_blank', 'noopener,noreferrer')
 }
 
 export function ModulesTab({ course, readOnly, onChanged }: { course: Course; readOnly: boolean; onChanged: () => void }) {

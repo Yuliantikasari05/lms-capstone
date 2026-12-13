@@ -15,9 +15,10 @@ Sejak 28 Oktober 2026 Midtrans memisahkan dua kunci pada **Dashboard → Payment
 | `MIDTRANS_IS_PRODUCTION` | `false` untuk sandbox | memilih URL sandbox/produksi |
 | `MIDTRANS_CA_BUNDLE` | opsional, path CA bundle | verifikasi TLS bila PHP belum punya `curl.cainfo` (umum di Windows/XAMPP) |
 
-- Bila `MIDTRANS_SERVER_KEY` **kosong** di lingkungan `local`/`testing`, checkout berjalan dalam
-  **mode simulasi**: tagihan langsung lunas agar alur belajar bisa diperiksa tanpa gateway.
-- Di luar local/testing, checkout **ditolak dengan pesan jelas** (tidak pernah memberi akses gratis).
+- **Tidak ada mode simulasi.** Bila `MIDTRANS_SERVER_KEY` kosong, checkout ditolak dengan pesan jelas
+  (`422` pada field `payment`) dan tidak ada akses yang diberikan.
+- Status `paid` hanya muncul setelah Midtrans menyatakan `settlement`/`capture` (webhook atau `sync`).
+  Menekan tombol bayar tidak pernah melunasi tagihan secara otomatis.
 - Buat Server Key baru di dashboard Midtrans sandbox; Signature Secret Key saja tidak dapat
   mengotorisasi panggilan API (Midtrans membalas `401 Unauthorized`).
 
