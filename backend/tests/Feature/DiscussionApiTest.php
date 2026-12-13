@@ -92,7 +92,7 @@ class DiscussionApiTest extends TestCase
         $this->as($admin)->getJson("/api/v1/courses/{$this->course->id}/discussions")->assertOk();
     }
 
-    public function test_penulis_boleh_mengubah_tetapi_peserta_lain_tidak(): void
+    public function test_penulis_boleh_mengubah_dan_mentor_hanya_melihat_tombol_balas(): void
     {
         $discussion = $this->discussion();
 
@@ -104,6 +104,19 @@ class DiscussionApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.title', 'Judul diperbarui');
 
+        $this->as($this->mentor)
+            ->getJson("/api/v1/discussions/{$discussion->id}")
+            ->assertOk()
+            ->assertJsonPath('data.can_update', false)
+            ->assertJsonPath('data.can_delete', false);
+
+        $this->as($this->mentor)
+            ->patchJson("/api/v1/discussions/{$discussion->id}", [
+                'title' => 'Mentor tidak boleh mengubah',
+                'body' => 'Isi siswa tetap milik penulis.',
+            ])
+            ->assertForbidden();
+
         $this->as($this->outsider)
             ->patchJson("/api/v1/discussions/{$discussion->id}", [
                 'title' => 'Tidak boleh',
@@ -112,15 +125,15 @@ class DiscussionApiTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_mentor_dapat_menghapus_diskusi_peserta(): void
+    public function test_mentor_tidak_dapat_menghapus_diskusi_peserta(): void
     {
         $discussion = $this->discussion();
 
         $this->as($this->mentor)
             ->deleteJson("/api/v1/discussions/{$discussion->id}")
-            ->assertOk();
+            ->assertForbidden();
 
-        $this->assertDatabaseMissing('course_discussions', ['id' => $discussion->id]);
+        $this->assertDatabaseHas('course_discussions', ['id' => $discussion->id]);
     }
 
     public function test_peserta_bisa_membalas_dan_penulis_balasan_bisa_mengubah(): void
@@ -141,9 +154,23 @@ class DiscussionApiTest extends TestCase
         $this->as($this->outsider)
             ->patchJson("/api/v1/discussion-replies/{$replyId}", ['body' => 'Tidak boleh.'])
             ->assertForbidden();
+
+        $this->as($this->mentor)
+            ->getJson("/api/v1/discussions/{$discussion->id}")
+            ->assertOk()
+            ->assertJsonPath('data.replies.0.can_update', false)
+            ->assertJsonPath('data.replies.0.can_delete', false);
+
+        $this->as($this->mentor)
+            ->patchJson("/api/v1/discussion-replies/{$replyId}", ['body' => 'Mentor tidak boleh mengubah.'])
+            ->assertForbidden();
+
+        $this->as($this->mentor)
+            ->deleteJson("/api/v1/discussion-replies/{$replyId}")
+            ->assertForbidden();
     }
 
-    public function test_mentor_dapat_menghapus_balasan_peserta(): void
+    public function test_mentor_tidak_dapat_menghapus_balasan_peserta(): void
     {
         $discussion = $this->discussion();
         $reply = new CourseDiscussionReply(['body' => 'Balasan peserta.']);
@@ -153,9 +180,106 @@ class DiscussionApiTest extends TestCase
 
         $this->as($this->mentor)
             ->deleteJson("/api/v1/discussion-replies/{$reply->id}")
-            ->assertOk();
+            ->assertForbidden();
 
-        $this->assertDatabaseMissing('course_discussion_replies', ['id' => $reply->id]);
+        $this->assertDatabaseHas('course_discussion_replies', ['id' => $reply->id]);
+    }
+
+    public function test_pengguna_kursus_dapat_like_dan_unlike_diskusi(): void
+    {
+        $discussion = $this->discussion();
+
+        $this->as($this->mentor)
+            ->putJson("/api/v1/discussions/{$discussion->id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.is_liked', true)
+            ->assertJsonPath('data.likes_count', 1);
+
+        $this->as($this->mentor)
+            ->getJson("/api/v1/courses/{$this->course->id}/discussions")
+            ->assertOk()
+            ->assertJsonPath('data.0.is_liked', true)
+            ->assertJsonPath('data.0.likes_count', 1);
+
+        $this->as($this->mentor)
+            ->putJson("/api/v1/discussions/{$discussion->id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.likes_count', 1);
+
+        $this->as($this->mentor)
+            ->deleteJson("/api/v1/discussions/{$discussion->id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.is_liked', false)
+            ->assertJsonPath('data.likes_count', 0);
+
+        $this->as($this->outsider)
+            ->putJson("/api/v1/discussions/{$discussion->id}/like")
+            ->assertForbidden();
+    }
+
+    public function test_pengguna_kursus_dapat_like_dan_unlike_balasan(): void
+    {
+        $discussion = $this->discussion();
+        $reply = new CourseDiscussionReply(['body' => 'Balasan peserta.']);
+        $reply->course_discussion_id = $discussion->id;
+        $reply->user_id = $this->student->id;
+        $reply->save();
+
+        $this->as($this->mentor)
+            ->putJson("/api/v1/discussion-replies/{$reply->id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.is_liked', true)
+            ->assertJsonPath('data.likes_count', 1);
+
+        $this->as($this->mentor)
+            ->getJson("/api/v1/discussions/{$discussion->id}")
+            ->assertOk()
+            ->assertJsonPath('data.replies.0.is_liked', true)
+            ->assertJsonPath('data.replies.0.likes_count', 1);
+
+        $this->as($this->mentor)
+            ->deleteJson("/api/v1/discussion-replies/{$reply->id}/like")
+            ->assertOk()
+            ->assertJsonPath('data.is_liked', false)
+            ->assertJsonPath('data.likes_count', 0);
+
+        $this->as($this->outsider)
+            ->putJson("/api/v1/discussion-replies/{$reply->id}/like")
+            ->assertForbidden();
+    }
+
+    public function test_balasan_dapat_dibalas_langsung_dan_harus_dari_diskusi_yang_sama(): void
+    {
+        $discussion = $this->discussion();
+        $otherDiscussion = $this->discussion();
+
+        $parentReplyId = $this->as($this->student)
+            ->postJson("/api/v1/discussions/{$discussion->id}/replies", ['body' => 'Balasan awal.'])
+            ->assertCreated()
+            ->assertJsonPath('data.parent_reply_id', null)
+            ->json('data.id');
+
+        $this->as($this->mentor)
+            ->postJson("/api/v1/discussions/{$discussion->id}/replies", [
+                'body' => 'Balasan untuk pesan tersebut.',
+                'parent_reply_id' => $parentReplyId,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.parent_reply_id', $parentReplyId);
+
+        $this->as($this->mentor)
+            ->postJson("/api/v1/discussions/{$otherDiscussion->id}/replies", [
+                'body' => 'Parent dari diskusi lain.',
+                'parent_reply_id' => $parentReplyId,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['parent_reply_id']);
+
+        $this->as($this->student)
+            ->getJson("/api/v1/discussions/{$discussion->id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data.replies')
+            ->assertJsonPath('data.replies.1.parent_reply_id', $parentReplyId);
     }
 
     public function test_detail_diskusi_menambah_penghitung_dilihat(): void

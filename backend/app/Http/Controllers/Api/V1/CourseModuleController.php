@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ModuleRequest;
 use App\Http\Requests\ReorderRequest;
 use App\Http\Resources\CourseModuleResource;
+use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\CourseModule;
@@ -21,7 +22,12 @@ class CourseModuleController extends Controller
     {
         Gate::authorize('viewContent', $course);
 
-        $modules = $course->modules()->with('materials')->get();
+        $modules = $course->modules()->with([
+            'materials',
+            'assignments' => fn ($query) => $query
+                ->where('status', Assignment::STATUS_APPROVED)
+                ->where('is_active', true),
+        ])->get();
 
         return CourseModuleResource::collection($modules);
     }
@@ -76,6 +82,7 @@ class CourseModuleController extends Controller
 
         DB::transaction(function () use ($request, $module) {
             $module->materials()->delete();
+            $module->assignments()->update(['course_module_id' => null]);
             $module->delete();
             AuditLog::record('module.deleted', $module, ['course_id' => $module->course_id], $request);
         });

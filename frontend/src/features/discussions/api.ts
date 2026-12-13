@@ -11,11 +11,14 @@ export interface DiscussionAuthor {
 export interface DiscussionReply {
   id: number
   discussion_id: number
+  parent_reply_id: number | null
   body: string
   author: DiscussionAuthor | null
   is_own: boolean
   can_update: boolean
   can_delete: boolean
+  likes_count: number
+  is_liked: boolean
   created_at: string | null
   updated_at: string | null
 }
@@ -32,17 +35,26 @@ export interface Discussion {
   is_own: boolean
   can_update: boolean
   can_delete: boolean
+  likes_count: number
+  is_liked: boolean
   created_at: string | null
   updated_at: string | null
 }
 
 /** Forum kursus: satu daftar topik per kursus, dengan balasan pada detailnya. */
-export async function listDiscussions(courseId: number): Promise<Discussion[]> {
+export async function listDiscussionPage(courseId: number): Promise<{ discussions: Discussion[]; total: number }> {
   const response = await api.get<Paginated<Discussion>>(`/courses/${courseId}/discussions`, {
     params: { per_page: 50 },
   })
 
-  return response.data.data
+  return {
+    discussions: response.data.data,
+    total: response.data.meta.total,
+  }
+}
+
+export async function listDiscussions(courseId: number): Promise<Discussion[]> {
+  return (await listDiscussionPage(courseId)).discussions
 }
 
 export async function fetchDiscussion(id: number): Promise<Discussion> {
@@ -67,8 +79,33 @@ export async function deleteDiscussion(id: number): Promise<void> {
   await api.delete(`/discussions/${id}`)
 }
 
-export async function createReply(discussionId: number, body: string): Promise<DiscussionReply> {
-  return (await api.post<{ data: DiscussionReply }>(`/discussions/${discussionId}/replies`, { body })).data.data
+export async function likeDiscussion(id: number): Promise<void> {
+  await api.put(`/discussions/${id}/like`)
+}
+
+export async function unlikeDiscussion(id: number): Promise<void> {
+  await api.delete(`/discussions/${id}/like`)
+}
+
+export async function createReply(
+  discussionId: number,
+  body: string,
+  parentReplyId?: number,
+): Promise<DiscussionReply> {
+  return (
+    await api.post<{ data: DiscussionReply }>(`/discussions/${discussionId}/replies`, {
+      body,
+      ...(parentReplyId ? { parent_reply_id: parentReplyId } : {}),
+    })
+  ).data.data
+}
+
+export async function likeReply(id: number): Promise<void> {
+  await api.put(`/discussion-replies/${id}/like`)
+}
+
+export async function unlikeReply(id: number): Promise<void> {
+  await api.delete(`/discussion-replies/${id}/like`)
 }
 
 export async function updateReply(id: number, body: string): Promise<DiscussionReply> {

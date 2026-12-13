@@ -18,6 +18,7 @@ class CourseModuleResource extends JsonResource
             'position' => $this->position,
             'materials' => MaterialResource::collection($this->whenLoaded('materials')),
             'materials_count' => $this->whenCounted('materials'),
+            'assignments' => AssignmentResource::collection($this->whenLoaded('assignments')),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

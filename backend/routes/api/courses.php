@@ -58,19 +58,23 @@ Route::patch('sessions/{session}', [ClassSessionController::class, 'update']);
 Route::delete('sessions/{session}', [ClassSessionController::class, 'destroy']);
 Route::get('sessions/{session}/meeting-link', [ClassSessionController::class, 'meetingLink']);
 
-// Forum diskusi kursus. Peserta, Mentor, Lembaga pemilik program, dan Admin boleh membaca/menulis;
-// penulis atau pengelola isi kursus boleh mengubah/menghapus (CourseDiscussionPolicy).
+// Forum diskusi kursus. Pembaca boleh membalas/menyukai; Mentor hanya mengubah/menghapus tulisannya sendiri.
 Route::get('courses/{course}/discussions', [CourseDiscussionController::class, 'index']);
 Route::post('courses/{course}/discussions', [CourseDiscussionController::class, 'store']);
 Route::get('discussions/{discussion}', [CourseDiscussionController::class, 'show']);
+Route::put('discussions/{discussion}/like', [CourseDiscussionController::class, 'like']);
+Route::delete('discussions/{discussion}/like', [CourseDiscussionController::class, 'unlike']);
 Route::patch('discussions/{discussion}', [CourseDiscussionController::class, 'update']);
 Route::delete('discussions/{discussion}', [CourseDiscussionController::class, 'destroy']);
 Route::post('discussions/{discussion}/replies', [CourseDiscussionReplyController::class, 'store']);
+Route::put('discussion-replies/{reply}/like', [CourseDiscussionReplyController::class, 'like']);
+Route::delete('discussion-replies/{reply}/like', [CourseDiscussionReplyController::class, 'unlike']);
 Route::patch('discussion-replies/{reply}', [CourseDiscussionReplyController::class, 'update']);
 Route::delete('discussion-replies/{reply}', [CourseDiscussionReplyController::class, 'destroy']);
 
 // Peserta kursus (didaftarkan Admin). "candidates" = pengguna yang layak didaftarkan (ditentukan server).
 Route::get('courses/{course}/enrollments', [EnrollmentController::class, 'index']);
+Route::get('courses/{course}/enrollments/{learner}/progress', [EnrollmentController::class, 'progress']);
 Route::post('courses/{course}/enrollments', [EnrollmentController::class, 'store']);
 Route::get('courses/{course}/enrollment-candidates', [EnrollmentController::class, 'candidates']);
 Route::delete('enrollments/{enrollment}', [EnrollmentController::class, 'destroy']);

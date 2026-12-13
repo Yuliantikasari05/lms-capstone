@@ -7,7 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
-/** Balasan: penulis sendiri, atau pengelola isi kursus (Mentor, Lembaga, Admin). */
+/** Penulis mengelola balasannya sendiri; Mentor hanya berinteraksi, pengelola lain dapat memoderasi. */
 class CourseDiscussionReplyPolicy
 {
     public function update(User $actor, CourseDiscussionReply $reply): bool
@@ -28,7 +28,7 @@ class CourseDiscussionReplyPolicy
     /** Admin tetap boleh memoderasi balasan Program Lembaga (lihat CourseDiscussionPolicy). */
     private function moderates(User $actor, CourseDiscussionReply $reply): bool
     {
-        if (! $actor->hasPermission('content.manage')) {
+        if (! $actor->hasPermission('content.manage') || $actor->hasRole(Role::MENTOR)) {
             return false;
         }
 

@@ -26,6 +26,11 @@ class CourseModule extends Model
         return $this->hasMany(Material::class)->orderBy('position')->orderBy('id');
     }
 
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class)->orderBy('id');
+    }
+
     public function auditLabel(): string
     {
         return $this->title;

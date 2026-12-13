@@ -86,6 +86,20 @@ class CoursePolicy
             : Response::deny();
     }
 
+    /** Admin dan Mentor boleh membaca roster sesuai cakupan kursus tanpa hak pengelolaan peserta. */
+    public function viewEnrollments(User $actor, Course $course): Response
+    {
+        $canViewOwnedCourseRoster = $actor->hasPermission('courses.view')
+            && (
+                $actor->hasRole(Role::ADMIN)
+                || ($actor->hasRole(Role::MENTOR) && $course->isOwnedBy($actor))
+            );
+
+        return $canViewOwnedCourseRoster
+            ? Response::allow()
+            : Response::deny();
+    }
+
     // ------------------------------------------------------------------ pembantu
 
     private function canSee(User $actor, Course $course): bool

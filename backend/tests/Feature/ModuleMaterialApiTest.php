@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\CourseModule;
 use App\Models\Material;
@@ -137,11 +138,20 @@ class ModuleMaterialApiTest extends TestCase
         $module = $this->module();
         Storage::disk('local')->put('course-materials/1/a.pdf', 'x');
         $material = Material::factory()->pdf('course-materials/1/a.pdf')->create(['course_module_id' => $module->id]);
+        $assignment = Assignment::create([
+            'course_id' => $this->course->id,
+            'course_module_id' => $module->id,
+            'title' => 'Tugas modul',
+            'kind' => Assignment::KIND_TASK,
+            'status' => Assignment::STATUS_APPROVED,
+            'is_active' => true,
+        ]);
 
         $this->asAdmin()->deleteJson('/api/v1/modules/'.$module->id)->assertOk()->assertJsonPath('message', 'Modul berhasil dihapus.');
 
         $this->assertSoftDeleted($module);
         $this->assertSoftDeleted($material);
+        $this->assertNull($assignment->fresh()->course_module_id);
         Storage::disk('local')->assertExists('course-materials/1/a.pdf');
         $this->assertSame($this->course->id, $this->lastLog('module.deleted')->changes['course_id']);
         $this->asAdmin()->patchJson('/api/v1/modules/'.$module->id, ['title' => 'X'])->assertNotFound();

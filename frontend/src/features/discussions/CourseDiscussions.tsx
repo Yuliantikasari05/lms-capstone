@@ -1,4 +1,4 @@
-import { MessageCircle, MessageSquare, Pencil, Send, Trash2 } from 'lucide-react'
+import { MessageCircle, MessageSquare, Pencil, Send, ThumbsUp, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
@@ -12,9 +12,13 @@ import {
   deleteDiscussion,
   deleteReply,
   fetchDiscussion,
+  likeDiscussion,
+  likeReply,
   listDiscussions,
   updateDiscussion,
   updateReply,
+  unlikeDiscussion,
+  unlikeReply,
   type Discussion,
   type DiscussionReply,
 } from './api'
@@ -161,6 +165,186 @@ export function CourseDiscussions({
   )
 }
 
+type DiscussionReplyNode = DiscussionReply & { children: DiscussionReplyNode[] }
+
+function buildReplyTree(replies: DiscussionReply[]): DiscussionReplyNode[] {
+  const nodes = new Map<number, DiscussionReplyNode>()
+  for (const reply of replies) nodes.set(reply.id, { ...reply, children: [] })
+
+  const roots: DiscussionReplyNode[] = []
+  for (const reply of nodes.values()) {
+    const parent = reply.parent_reply_id === null ? undefined : nodes.get(reply.parent_reply_id)
+    if (parent) parent.children.push(reply)
+    else roots.push(reply)
+  }
+
+  return roots
+}
+
+function DiscussionReplyItem({
+  reply,
+  depth,
+  busy,
+  onAction,
+  onReply,
+}: {
+  reply: DiscussionReplyNode
+  depth: number
+  busy: boolean
+  onAction: (action: () => Promise<unknown>, success: string) => Promise<boolean>
+  onReply: (parentReplyId: number, body: string) => Promise<boolean>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [editBody, setEditBody] = useState(reply.body)
+  const [replying, setReplying] = useState(false)
+  const [replyBody, setReplyBody] = useState('')
+
+  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = editBody.trim()
+    if (!body) return
+    const saved = await onAction(() => updateReply(reply.id, body), 'Balasan diperbarui.')
+    if (saved) setEditing(false)
+  }
+
+  async function submitReply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = replyBody.trim()
+    if (!body) return
+    const sent = await onReply(reply.id, body)
+    if (sent) {
+      setReplyBody('')
+      setReplying(false)
+    }
+  }
+
+  return (
+    <li
+      className="rounded-lg bg-slate-50 p-3"
+      style={{ marginLeft: `${Math.min(depth, 5) * 12}px` }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-700">
+          {reply.author?.name ?? 'Pengguna dihapus'}
+          {reply.author?.role ? ` · ${reply.author.role}` : ''}
+        </p>
+        <span className="text-[11px] text-slate-500">{formatTime(reply.created_at)}</span>
+      </div>
+
+      {editing ? (
+        <form className="mt-2 space-y-2" onSubmit={saveEdit}>
+          <textarea
+            aria-label="Isi balasan"
+            className={`${inputClass()} min-h-20 resize-y`}
+            value={editBody}
+            onChange={(event) => setEditBody(event.target.value)}
+            maxLength={5000}
+            required
+          />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={busy} className="px-3 py-1.5 text-xs">
+              Simpan
+            </Button>
+            <Button variant="secondary" onClick={() => setEditing(false)} className="px-3 py-1.5 text-xs">
+              Batal
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-1 whitespace-pre-line text-sm leading-5 text-slate-700">{reply.body}</p>
+      )}
+
+      {!editing && (
+        <>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            <button
+              type="button"
+              aria-pressed={reply.is_liked}
+              disabled={busy}
+              onClick={() => void onAction(
+                () => reply.is_liked ? unlikeReply(reply.id) : likeReply(reply.id),
+                reply.is_liked ? 'Suka balasan dihapus.' : 'Balasan disukai.',
+              )}
+              className={`inline-flex items-center gap-1 ${reply.is_liked ? 'font-semibold text-brand-700' : 'text-slate-500 hover:text-brand-700'} disabled:opacity-50`}
+            >
+              <ThumbsUp className={`h-3.5 w-3.5 ${reply.is_liked ? 'fill-current' : ''}`} aria-hidden />
+              {reply.likes_count} Suka
+            </button>
+            <button
+              type="button"
+              onClick={() => setReplying((current) => !current)}
+              className="inline-flex items-center gap-1 text-slate-500 hover:text-brand-700"
+            >
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden /> Balas
+            </button>
+            {reply.can_update && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditBody(reply.body)
+                  setEditing(true)
+                }}
+                className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> Ubah
+              </button>
+            )}
+            {reply.can_delete && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onAction(() => deleteReply(reply.id), 'Balasan dihapus.')}
+                className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden /> Hapus
+              </button>
+            )}
+            {reply.children.length > 0 && (
+              <span className="text-slate-500">{reply.children.length} balasan</span>
+            )}
+          </div>
+          {replying && (
+            <form className="mt-2 flex flex-col gap-2 sm:flex-row" onSubmit={submitReply}>
+              <label className="sr-only" htmlFor={`reply-to-${reply.id}`}>Balas pesan dari {reply.author?.name ?? 'pengguna'}</label>
+              <input
+                id={`reply-to-${reply.id}`}
+                className={inputClass()}
+                value={replyBody}
+                onChange={(event) => setReplyBody(event.target.value)}
+                placeholder="Tulis balasan…"
+                maxLength={5000}
+              />
+              <Button
+                type="submit"
+                disabled={busy || !replyBody.trim()}
+                icon={<Send className="h-4 w-4" aria-hidden />}
+                className="px-4 py-2 text-sm"
+              >
+                Balas
+              </Button>
+            </form>
+          )}
+        </>
+      )}
+
+      {reply.children.length > 0 && (
+        <ol className="mt-3 space-y-2 border-l border-slate-200 pl-3">
+          {reply.children.map((child) => (
+            <DiscussionReplyItem
+              key={child.id}
+              reply={child}
+              depth={depth + 1}
+              busy={busy}
+              onAction={onAction}
+              onReply={onReply}
+            />
+          ))}
+        </ol>
+      )}
+    </li>
+  )
+}
+
 function ThreadCard({
   discussion,
   defaultOpen,
@@ -175,8 +359,6 @@ function ThreadCard({
   const [editTitle, setEditTitle] = useState(discussion.title)
   const [editBody, setEditBody] = useState(discussion.body)
   const [replyText, setReplyText] = useState('')
-  const [editingReply, setEditingReply] = useState<DiscussionReply | null>(null)
-  const [editingReplyText, setEditingReplyText] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -188,6 +370,7 @@ function ThreadCard({
   )
   const thread = detail.data ?? discussion
   const replies = thread.replies ?? []
+  const replyTree = buildReplyTree(replies)
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true)
@@ -224,14 +407,11 @@ function ThreadCard({
     if (saved) setReplyText('')
   }
 
-  async function saveReply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!editingReply || !editingReplyText.trim()) return
-    const saved = await run(
-      () => updateReply(editingReply.id, editingReplyText.trim()),
-      'Balasan diperbarui.',
+  async function submitNestedReply(parentReplyId: number, body: string) {
+    return run(
+      () => createReply(discussion.id, body, parentReplyId),
+      'Balasan terkirim.',
     )
-    if (saved) setEditingReply(null)
   }
 
   async function removeThread() {
@@ -310,6 +490,19 @@ function ThreadCard({
             >
               <MessageCircle className="h-3.5 w-3.5" aria-hidden /> {thread.replies_count ?? replies.length} Balasan
             </button>
+            <button
+              type="button"
+              aria-pressed={thread.is_liked}
+              disabled={busy}
+              onClick={() => void run(
+                () => thread.is_liked ? unlikeDiscussion(thread.id) : likeDiscussion(thread.id),
+                thread.is_liked ? 'Suka dihapus.' : 'Diskusi disukai.',
+              )}
+              className={`inline-flex items-center gap-1 ${thread.is_liked ? 'font-semibold text-brand-700' : 'hover:text-brand-700'} disabled:opacity-50`}
+            >
+              <ThumbsUp className={`h-3.5 w-3.5 ${thread.is_liked ? 'fill-current' : ''}`} aria-hidden />
+              {thread.likes_count} Suka
+            </button>
             <span>{thread.views} Dilihat</span>
             {thread.can_update && !editing && (
               <button
@@ -349,67 +542,15 @@ function ThreadCard({
                 <p className="text-xs text-slate-500">Belum ada balasan.</p>
               ) : (
                 <ol className="space-y-2">
-                  {replies.map((reply) => (
-                    <li key={reply.id} className="rounded-lg bg-slate-50 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-medium text-slate-700">
-                          {reply.author?.name ?? 'Pengguna dihapus'}
-                          {reply.author?.role ? ` · ${reply.author.role}` : ''}
-                        </p>
-                        <span className="text-[11px] text-slate-500">{formatTime(reply.created_at)}</span>
-                      </div>
-
-                      {editingReply?.id === reply.id ? (
-                        <form className="mt-2 space-y-2" onSubmit={saveReply}>
-                          <textarea
-                            aria-label="Isi balasan"
-                            className={`${inputClass()} min-h-20 resize-y`}
-                            value={editingReplyText}
-                            onChange={(event) => setEditingReplyText(event.target.value)}
-                            maxLength={5000}
-                            required
-                          />
-                          <div className="flex gap-2">
-                            <Button type="submit" disabled={busy} className="px-3 py-1.5 text-xs">
-                              Simpan
-                            </Button>
-                            <Button variant="secondary" onClick={() => setEditingReply(null)} className="px-3 py-1.5 text-xs">
-                              Batal
-                            </Button>
-                          </div>
-                        </form>
-                      ) : (
-                        <>
-                          <p className="mt-1 whitespace-pre-line text-sm leading-5 text-slate-700">{reply.body}</p>
-                          {(reply.can_update || reply.can_delete) && (
-                            <div className="mt-2 flex gap-3 text-xs">
-                              {reply.can_update && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingReply(reply)
-                                    setEditingReplyText(reply.body)
-                                  }}
-                                  className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" aria-hidden /> Ubah
-                                </button>
-                              )}
-                              {reply.can_delete && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void run(() => deleteReply(reply.id), 'Balasan dihapus.')}
-                                  className="inline-flex items-center gap-1 font-medium text-rose-700 hover:underline"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> Hapus
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </li>
+                  {replyTree.map((reply) => (
+                    <DiscussionReplyItem
+                      key={reply.id}
+                      reply={reply}
+                      depth={0}
+                      busy={busy}
+                      onAction={run}
+                      onReply={submitNestedReply}
+                    />
                   ))}
                 </ol>
               )}

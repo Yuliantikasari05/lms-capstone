@@ -11,6 +11,8 @@ export interface CourseMaterialPreview {
   externalUrl?: string | null
   /** URL berkas privat materi (opsional, butuh sesi login). */
   fileUrl?: string | null
+  fileName?: string | null
+  fileSize?: number | null
 }
 
 export interface CourseModulePreview {
@@ -24,8 +26,9 @@ export interface CourseModulePreview {
 
 export interface CourseActivityPreview {
   id: string
+  assignmentId?: number
   title: string
-  type: 'kuis' | 'tugas'
+  type: 'kuis' | 'tugas' | 'ujian'
   xpPoints: number
 }
 
@@ -34,6 +37,9 @@ export interface SupportingMaterialPreview {
   name: string
   format: string
   size: string
+  type?: MaterialType
+  fileUrl?: string | null
+  externalUrl?: string | null
 }
 
 export interface DiscussionReplyPreview {

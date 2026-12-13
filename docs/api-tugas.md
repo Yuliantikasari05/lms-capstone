@@ -19,6 +19,7 @@ Izin ini juga tampil di **Pengaturan > Role & Akses** (aktivitas "Master Tugas d
 - Tugas (`task`) dan kuis (`quiz`) dari Mentor langsung berstatus `approved` dan dapat diaktifkan.
 - Ujian (`exam`) dibuat berstatus `pending` (**Menunggu persetujuan**), tidak aktif, dan baru tampil setelah Admin menyetujui lewat `/assignments/{id}/review`.
 - Ujian yang jenisnya diubah kembali ke `exam` pada tugas yang sudah disetujui akan menunggu review ulang.
+- Status aktif/approved belum otomatis memasukkan tugas ke rangkaian modul. Tugas baru tampil sebagai item kurikulum dan pada ringkasan profil peserta setelah `course_module_id` diatur ke modul kursus yang sama.
 
 ## Endpoint
 
@@ -27,7 +28,7 @@ Izin ini juga tampil di **Pengaturan > Role & Akses** (aktivitas "Master Tugas d
 | GET | `/assignments` | Daftar tugas dari kursus yang boleh dilihat. Filter: `course_id`, `kind`, `status`, `active` (`true`/`false`), `search` (judul), `per_page` (bawaan 100). |
 | POST | `/courses/{id}/assignments` | Membuat tugas beserta soal. |
 | GET | `/assignments/{id}` | Detail tugas beserta soal. |
-| PATCH | `/assignments/{id}` | Mengubah tugas. Soal hanya boleh diubah bila belum ada pengumpulan (jika ada, 422). |
+| PATCH | `/assignments/{id}` | Mengubah tugas. Soal hanya boleh diubah bila belum ada pengumpulan (jika ada, 422). `course_module_id` mengaitkan tugas aktif/disetujui ke modul (`null` untuk melepasnya); modul harus berada di kursus yang sama. |
 | DELETE | `/assignments/{id}` | Soft delete. |
 | PATCH | `/assignments/{id}/activation` | `is_active` (boolean). Tugas yang belum disetujui tidak dapat diaktifkan (422). |
 | POST | `/assignments/{id}/review` | `decision` (`approve`/`reject`), `note?`. Butuh `assignments.review`. |

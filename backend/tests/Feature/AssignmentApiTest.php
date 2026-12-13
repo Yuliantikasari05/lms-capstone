@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\Course;
+use App\Models\CourseModule;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,63 @@ class AssignmentApiTest extends TestCase
         $this->assertSame($this->mentor->id, $assignment->created_by);
         $this->assertSame('approved', $assignment->status);
         $this->assertSame(2, $assignment->questions()->count());
+    }
+
+    public function test_an_active_assignment_can_be_added_to_a_module_and_is_returned_with_that_module(): void
+    {
+        $module = CourseModule::factory()->create(['course_id' => $this->course->id]);
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload())
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+        $this->as($this->mentor)
+            ->getJson('/api/v1/courses/'.$this->course->id.'/modules')
+            ->assertOk()
+            ->assertJsonPath('data.0.assignments', []);
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_module_id' => $module->id])
+            ->assertOk()
+            ->assertJsonPath('data.course_module_id', $module->id);
+
+        $this->assertSame($module->id, $assignment->fresh()->course_module_id);
+        $this->as($this->mentor)
+            ->getJson('/api/v1/courses/'.$this->course->id.'/modules')
+            ->assertOk()
+            ->assertJsonPath('data.0.assignments.0.id', $assignment->id);
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_module_id' => null])
+            ->assertOk()
+            ->assertJsonPath('data.course_module_id', null);
+
+        $this->as($this->mentor)
+            ->getJson('/api/v1/courses/'.$this->course->id.'/modules')
+            ->assertOk()
+            ->assertJsonPath('data.0.assignments', []);
+    }
+
+    public function test_only_an_active_assignment_can_be_added_to_a_module_of_its_course(): void
+    {
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload())
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+        $module = CourseModule::factory()->create();
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_module_id' => $module->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['course_module_id']);
+
+        $assignment->is_active = false;
+        $assignment->save();
+        $sameCourseModule = CourseModule::factory()->create(['course_id' => $this->course->id]);
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_module_id' => $sameCourseModule->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['course_module_id']);
     }
 
     public function test_an_exam_waits_for_admin_review_before_it_can_be_activated(): void

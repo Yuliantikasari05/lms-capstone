@@ -22,6 +22,7 @@ export interface AssignmentPreview {
   id: number
   title: string
   courseId: number
+  moduleId: number | null
   courseTitle: string
   kind: QuestionKind
   format: QuestionFormat
@@ -34,6 +35,26 @@ export interface AssignmentPreview {
   latePenalty: number | null
   maxScore: number | null
   questions: AssignmentQuestionPreview[]
+}
+
+export interface AssignmentDetailPreview {
+  id: number
+  title: string
+  description: string
+  kind: QuestionKind
+  startsAt: string | null
+  dueAt: string | null
+  allowLate: boolean
+  latePenalty: number | null
+  maxScore: number | null
+  xpPoints: number
+  questions: {
+    id: number
+    type: string
+    prompt: string
+    points: number
+    options: { id: number; text: string }[]
+  }[]
 }
 
 export interface SubmissionQuestionPreview {
@@ -79,6 +100,7 @@ interface ApiQuestion {
 interface ApiAssignment {
   id: number
   course_id: number
+  course_module_id: number | null
   course?: { id: number; title: string }
   title: string
   description: string | null
@@ -91,6 +113,7 @@ interface ApiAssignment {
   allow_late: boolean
   late_penalty: number | null
   max_score: number | null
+  xp_points: number
   questions?: ApiQuestion[]
 }
 
@@ -167,6 +190,7 @@ function toAssignment(assignment: ApiAssignment): AssignmentPreview {
     id: assignment.id,
     title: assignment.title,
     courseId: assignment.course_id,
+    moduleId: assignment.course_module_id,
     courseTitle: assignment.course?.title ?? '—',
     kind: KIND_LABELS[assignment.kind],
     // Format dihitung backend dari tipe soal; tugas tanpa soal belum punya format.
@@ -199,8 +223,44 @@ export async function fetchAssignments(): Promise<AssignmentPreview[]> {
   return assignments.map(toAssignment)
 }
 
+export async function fetchAssignmentDetail(id: number): Promise<AssignmentDetailPreview> {
+  const assignment = (await api.get<{ data: ApiAssignment }>(`/assignments/${id}`)).data.data
+
+  return {
+    id: assignment.id,
+    title: assignment.title,
+    description: assignment.description ?? '',
+    kind: KIND_LABELS[assignment.kind],
+    startsAt: assignment.starts_at,
+    dueAt: assignment.due_at,
+    allowLate: assignment.allow_late,
+    latePenalty: assignment.late_penalty,
+    maxScore: assignment.max_score,
+    xpPoints: assignment.xp_points,
+    questions: (assignment.questions ?? []).map((question) => ({
+      id: question.id,
+      type: question.type_label,
+      prompt: question.prompt,
+      points: question.points,
+      options: question.options ?? [],
+    })),
+  }
+}
+
 export async function setAssignmentActive(id: number, active: boolean): Promise<void> {
   await api.patch(`/assignments/${id}/activation`, { is_active: active })
+}
+
+export async function attachAssignmentToModule(
+  assignmentId: number,
+  moduleId: number,
+  xpPoints: number,
+): Promise<void> {
+  await api.patch(`/assignments/${assignmentId}`, { course_module_id: moduleId, xp_points: xpPoints })
+}
+
+export async function removeAssignmentFromModule(assignmentId: number): Promise<void> {
+  await api.patch(`/assignments/${assignmentId}`, { course_module_id: null })
 }
 
 export interface AssignmentQuestionInput {

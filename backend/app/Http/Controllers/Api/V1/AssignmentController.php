@@ -106,7 +106,7 @@ class AssignmentController extends Controller
         }
 
         DB::transaction(function () use ($assignment, $data, $questions, $request) {
-            $before = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at']);
+            $before = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
             $assignment->fill($data);
 
             // Ujian yang diubah jenisnya kembali menunggu review Admin.
@@ -121,7 +121,7 @@ class AssignmentController extends Controller
                 $this->syncQuestions($assignment, $questions);
             }
 
-            $after = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at']);
+            $after = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
             if ($after !== $before) {
                 AuditLog::record('assignment.updated', $assignment, ['course_id' => $assignment->course_id, 'before' => $before, 'after' => $after], $request);
             }

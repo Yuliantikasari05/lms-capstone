@@ -7,10 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
-/**
- * Ubah/hapus topik diskusi: penulis sendiri, atau pengelola isi kursus
- * (Mentor pengampu, Lembaga pemilik program, Admin).
- */
+/** Penulis mengelola topiknya sendiri; Mentor hanya berinteraksi, pengelola lain dapat memoderasi. */
 class CourseDiscussionPolicy
 {
     public function update(User $actor, CourseDiscussion $discussion): bool
@@ -34,7 +31,7 @@ class CourseDiscussionPolicy
      */
     private function moderates(User $actor, CourseDiscussion $discussion): bool
     {
-        if (! $actor->hasPermission('content.manage')) {
+        if (! $actor->hasPermission('content.manage') || $actor->hasRole(Role::MENTOR)) {
             return false;
         }
 
