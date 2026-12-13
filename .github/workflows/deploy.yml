@@ -1,0 +1,98 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: lms-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_DOMAIN: maxyunisa.my.id
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, pdo_pgsql, xml, curl, tokenizer, fileinfo, ctype, openssl, intl, bcmath
+          coverage: none
+      - name: Install dependency
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Jalankan test
+        run: php artisan test
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependency
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Build (type-check + Vite)
+        env:
+          VITE_API_BASE_URL: https://${{ env.APP_DOMAIN }}/api/v1
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+
+  deploy:
+    needs: [backend-test, frontend-build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend-dist
+
+      - name: Siapkan SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload rilis dan jalankan deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          REL="/var/www/lms/releases/$(date +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          TARGET="${SSH_USER}@${SSH_HOST}"
+          ssh "$TARGET" "mkdir -p '$REL'"
+          rsync -az --delete --exclude='.env' --exclude='vendor/' --exclude='node_modules/' backend/ "$TARGET:$REL/backend/"
+          rsync -az --delete frontend-dist/ "$TARGET:$REL/frontend-dist/"
+          rsync -az deploy/remote-deploy.sh "$TARGET:$REL/remote-deploy.sh"
+          ssh "$TARGET" "bash '$REL/remote-deploy.sh' '$REL'"
+
+      - name: Health check
+        run: curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "https://${APP_DOMAIN}/api/v1/health"
