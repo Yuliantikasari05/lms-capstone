@@ -51,6 +51,8 @@ class StoreCourseRequest extends FormRequest
             'status' => ['nullable', Rule::in([Course::STATUS_DRAFT, Course::STATUS_ACTIVE])],
             // Hanya yang berizin (Admin) yang menunjuk Mentor. Mentor yang membuat kursus otomatis menjadi pengampunya.
             'mentor_id' => $this->canAssignMentor() ? ['nullable', 'integer', new ActiveMentor] : ['prohibited'],
+            // Pelatihan/Webinar dijual ke Karyawan. 0 = gratis.
+            'price' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 
@@ -68,6 +70,10 @@ class StoreCourseRequest extends FormRequest
             if ($this->input('status') === Course::STATUS_ACTIVE && ! $hasMentor) {
                 $validator->errors()->add('mentor_id', 'Kursus harus memiliki Mentor sebelum diaktifkan.');
             }
+
+            if (filled($this->input('price')) && ! in_array($this->input('type'), [Course::TYPE_TRAINING, Course::TYPE_WEBINAR], true)) {
+                $validator->errors()->add('price', 'Harga hanya dapat diatur untuk kursus Pelatihan atau Webinar.');
+            }
         }];
     }
 
@@ -83,6 +89,9 @@ class StoreCourseRequest extends FormRequest
             'status.in' => 'Status awal hanya boleh Draf atau Aktif.',
             'mentor_id.prohibited' => 'Anda tidak dapat menunjuk Mentor. Kursus yang Anda buat otomatis Anda ampu.',
             'mentor_id.integer' => 'Mentor tidak valid.',
+            'price.integer' => 'Harga harus berupa angka bulat rupiah.',
+            'price.min' => 'Harga tidak boleh negatif.',
+            'price.max' => 'Harga terlalu besar.',
         ];
     }
 }

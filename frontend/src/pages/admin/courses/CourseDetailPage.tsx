@@ -113,6 +113,11 @@ export default function CourseDetailPage() {
           </div>
           <h1 className="text-2xl font-semibold text-ink-900">{data.title}</h1>
           {data.description && <p className="mt-1 max-w-2xl text-sm text-slate-600">{data.description}</p>}
+          {data.price_label && (
+            <p className="mt-2 text-sm text-slate-700">
+              <span className="text-slate-500">Harga:</span> {data.price_label}
+            </p>
+          )}
           <p className="mt-2 text-sm text-slate-700">
             <span className="text-slate-500">Mentor:</span> {data.mentor ? data.mentor.name : <span className="text-slate-400">Belum ada Mentor</span>}
             {data.mentor?.deleted && <span className="ml-1 text-xs text-red-600">(akun dihapus)</span>}
