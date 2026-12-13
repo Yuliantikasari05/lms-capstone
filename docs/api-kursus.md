@@ -59,11 +59,13 @@ Setiap kursus di response memuat `abilities` (`update`, `delete`, `assign_mentor
 | Metode | Path | Keterangan |
 |---|---|---|
 | GET | `/courses` | Filter: `q` (judul atau nama Mentor), `type`, `status`, `mentor_id`, `per_page` (1 sampai 100, bawaan 12). Terbaru di atas. Memuat `modules_count`, `sessions_count`, `participants_count` (peserta aktif). |
-| POST | `/courses` | `type`, `title`, `description?`, `status?` (draft/active), `mentor_id?` |
+| POST | `/courses` | `type`, `title`, `description?`, `status?` (draft/active), `mentor_id?`, `price?` (hanya Pelatihan/Webinar; 0 = gratis) |
 | GET | `/courses/{id}` | Detail |
-| PATCH | `/courses/{id}` | `title`, `description`, `status`. `type` dan `mentor_id` ditolak. |
+| PATCH | `/courses/{id}` | `title`, `description`, `status`, `price?` (hanya Pelatihan/Webinar). `type` dan `mentor_id` ditolak. |
 | PUT | `/courses/{id}/mentor` | `mentor_id` (wajib dikirim; `null` = cabut, hanya untuk kursus belum aktif) |
 | DELETE | `/courses/{id}` | Soft delete |
+
+Harga: Pelatihan dan Webinar dijual ke Karyawan dan defaultnya berbayar. `price` dalam rupiah (0 = gratis) dan dibayar lewat Midtrans. Respons kursus memuat `price`, `discount_price`, `has_price`, `is_free`, dan `price_label` (null untuk kursus Akademik). Mengubah harga hanya berlaku untuk transaksi berikutnya.
 
 ### Modul dan materi
 

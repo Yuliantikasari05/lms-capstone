@@ -142,6 +142,12 @@ class Course extends Model
         return $this->type === self::TYPE_INSTITUTION;
     }
 
+    /** Jenis kursus yang dijual dengan harga: Pelatihan, Webinar, dan Program Lembaga. */
+    public function hasPrice(): bool
+    {
+        return in_array($this->type, [self::TYPE_TRAINING, self::TYPE_WEBINAR, self::TYPE_INSTITUTION], true);
+    }
+
     /** Harga yang benar-benar dibayar: harga diskon bila ada dan lebih murah, selain itu harga normal. */
     public function effectivePrice(): int
     {

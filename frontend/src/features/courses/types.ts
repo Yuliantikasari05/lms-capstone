@@ -28,6 +28,12 @@ export interface Course {
   participants_count?: number
   /** Akumulasi durasi seluruh materi (menit). */
   duration_minutes?: number
+  /** Harga jual (Pelatihan, Webinar, Program Lembaga). 0 = gratis. */
+  price?: number
+  discount_price?: number | null
+  has_price?: boolean
+  is_free?: boolean
+  price_label?: string | null
   abilities: CourseAbilities | null
   created_at: string | null
   updated_at: string | null

@@ -168,6 +168,48 @@ class CourseApiTest extends TestCase
         $this->assertSame($this->admin->id, $log->actor_id);
     }
 
+    public function test_admin_sets_the_price_when_creating_a_training_or_webinar(): void
+    {
+        $mentor = $this->mentor();
+
+        $this->asAdmin()->postJson('/api/v1/courses', [
+            'type' => 'training', 'title' => 'Data Analytics', 'mentor_id' => $mentor->id, 'price' => 250000,
+        ])->assertCreated()
+            ->assertJsonPath('data.price', 250000)
+            ->assertJsonPath('data.price_label', 'Rp 250.000')
+            ->assertJsonPath('data.is_free', false);
+
+        $this->assertSame(250000, Course::firstOrFail()->price);
+    }
+
+    public function test_a_training_without_a_price_is_free_and_academic_courses_cannot_have_a_price(): void
+    {
+        $this->asAdmin()->postJson('/api/v1/courses', ['type' => 'webinar', 'title' => 'Gratis', 'price' => 0])
+            ->assertCreated()->assertJsonPath('data.is_free', true)->assertJsonPath('data.price_label', 'Gratis');
+
+        $this->asAdmin()->postJson('/api/v1/courses', ['type' => 'academic', 'title' => 'X', 'price' => 100000])
+            ->assertStatus(422)->assertJsonValidationErrors(['price']);
+
+        $this->asAdmin()->postJson('/api/v1/courses', ['type' => 'academic', 'title' => 'Y'])
+            ->assertCreated()->assertJsonPath('data.price_label', null);
+    }
+
+    public function test_admin_updates_the_price_of_a_training_course(): void
+    {
+        $course = Course::factory()->training()->mentoredBy($this->mentor())->create(['price' => 100000]);
+
+        $this->asAdmin()->patchJson('/api/v1/courses/'.$course->id, ['price' => 175000])
+            ->assertOk()->assertJsonPath('data.price', 175000)->assertJsonPath('data.price_label', 'Rp 175.000');
+
+        $log = $this->lastLog('course.updated');
+        $this->assertSame(100000, $log->changes['before']['price']);
+        $this->assertSame(175000, $log->changes['after']['price']);
+
+        $academic = Course::factory()->create();
+        $this->asAdmin()->patchJson('/api/v1/courses/'.$academic->id, ['price' => 1000])
+            ->assertStatus(422)->assertJsonValidationErrors(['price']);
+    }
+
     public function test_a_course_can_be_created_without_a_mentor_as_a_draft(): void
     {
         $this->asAdmin()->postJson('/api/v1/courses', ['type' => 'academic', 'title' => 'Tanpa Mentor'])

@@ -32,6 +32,7 @@ export function CourseCard({ course, basePath, onEdit, onDelete }: Props) {
           </Link>
           <p className="mt-0.5 text-xs text-slate-500">
             {course.type_label}
+            {course.price_label && <span className="text-slate-700"> · {course.price_label}</span>}
             {readOnly && ' · hanya-baca'}
           </p>
         </div>

@@ -72,10 +72,17 @@ class CourseController extends Controller
             $course->mentor_id = $actor->hasPermission('courses.assign_mentor')
                 ? ($data['mentor_id'] ?? null)
                 : ($actor->hasRole(Role::MENTOR) ? $actor->id : null);
+
+            // Pelatihan/Webinar dijual ke Karyawan; 0 berarti gratis.
+            if (in_array($course->type, [Course::TYPE_TRAINING, Course::TYPE_WEBINAR], true)) {
+                $course->price = (int) ($data['price'] ?? 0);
+                $course->discount_price = null;
+            }
+
             $course->save();
 
             AuditLog::record('course.created', $course, [
-                'after' => ['type' => $course->type, 'title' => $course->title, 'status' => $course->status, 'mentor_id' => $course->mentor_id],
+                'after' => ['type' => $course->type, 'title' => $course->title, 'status' => $course->status, 'mentor_id' => $course->mentor_id, 'price' => $course->price],
             ], $request);
 
             return $course;
@@ -104,7 +111,20 @@ class CourseController extends Controller
         $before = $this->snapshot($course);
 
         DB::transaction(function () use ($course, $data, $before, $request) {
-            $course->fill($data)->save();
+            $price = array_key_exists('price', $data) ? (int) $data['price'] : null;
+            unset($data['price']);
+
+            $course->fill($data);
+
+            if ($price !== null) {
+                $course->price = $price;
+                // Diskon lama tidak boleh lebih mahal dari harga baru.
+                if ($course->discount_price !== null && $course->discount_price > $price) {
+                    $course->discount_price = null;
+                }
+            }
+
+            $course->save();
 
             $after = $this->snapshot($course);
             $changed = array_keys(array_filter($after, fn ($value, $key) => $value !== $before[$key], ARRAY_FILTER_USE_BOTH));
@@ -232,6 +252,7 @@ class CourseController extends Controller
             'title' => $course->title,
             'description' => $course->description === null ? null : Str::limit($course->description, 200),
             'status' => $course->status,
+            'price' => (int) $course->price,
         ];
     }
 }

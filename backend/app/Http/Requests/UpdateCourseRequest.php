@@ -27,6 +27,8 @@ class UpdateCourseRequest extends FormRequest
             // Jenis tidak dapat diubah (mengubahnya merusak aturan peserta dan XP). Mentor lewat endpoint tersendiri.
             'type' => ['prohibited'],
             'mentor_id' => ['prohibited'],
+            // Harga jual Pelatihan/Webinar. 0 = gratis.
+            'price' => ['sometimes', 'required', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 
@@ -40,6 +42,10 @@ class UpdateCourseRequest extends FormRequest
             if ($this->input('status') === Course::STATUS_ACTIVE && $course->requiresMentor() && $course->mentor_id === null) {
                 $validator->errors()->add('status', 'Kursus harus memiliki Mentor sebelum diaktifkan.');
             }
+
+            if ($this->has('price') && ! in_array($course->type, [Course::TYPE_TRAINING, Course::TYPE_WEBINAR], true)) {
+                $validator->errors()->add('price', 'Harga hanya dapat diatur untuk kursus Pelatihan atau Webinar.');
+            }
         }];
     }
 
@@ -51,6 +57,9 @@ class UpdateCourseRequest extends FormRequest
             'description.max' => 'Deskripsi maksimal 5000 karakter.',
             'status.in' => 'Status tidak valid.',
             'type.prohibited' => 'Jenis kursus tidak dapat diubah setelah dibuat.',
+            'price.integer' => 'Harga harus berupa angka bulat rupiah.',
+            'price.min' => 'Harga tidak boleh negatif.',
+            'price.max' => 'Harga terlalu besar.',
             'mentor_id.prohibited' => 'Mentor diganti lewat menu "Ganti Mentor", bukan dari form ubah.',
         ];
     }
