@@ -10,17 +10,17 @@ export function KaryawanLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-ink-900 text-white">
+      <header className="border-b border-slate-200 bg-white text-slate-900 shadow-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link to="/karyawan" className="flex items-center gap-3" aria-label="Kembali ke dashboard">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold-400 text-ink-900">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500 text-white">
               <BrandIcon className="h-5 w-5" aria-hidden />
             </span>
-            <span className="hidden text-lg font-semibold sm:inline">LMS Capstone</span>
+            <span className="hidden text-lg font-semibold sm:inline">Learnify LMS</span>
           </Link>
-          <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90">{config.label}</span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{config.label}</span>
           <div className="flex-1" />
-          <AccountControls tone="dark" />
+          <AccountControls />
         </div>
       </header>
 

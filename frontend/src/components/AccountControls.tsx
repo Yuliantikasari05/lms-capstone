@@ -8,6 +8,7 @@ import type { RoleSlug } from '../types'
 import { NotificationPopover } from './NotificationPopover'
 import { ProfileAvatar } from './ProfileAvatar'
 import { getMentorProfile, subscribeMentorProfile } from '../pages/mentor/profileData'
+import { previewDefaults, useProfilePreview } from '../features/profile/profileStore'
 
 /** Menutup popover saat klik di luar atau menekan Escape. */
 function usePopover() {
@@ -95,12 +96,16 @@ export function UserMenu({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
     subscribeMentorProfile,
     () => getMentorProfile(user?.id ?? -1, user?.name ?? ''),
   )
+  // Siswa/Karyawan: nama & foto dari pratinjau profil (Edit profil), sama seperti Mentor.
+  const preview = useProfilePreview(user?.id ?? -1, previewDefaults(user?.name ?? '', user?.primary_role === 'karyawan' ? 'Karyawan' : ''))
 
   if (!user) return null
 
   const role = user.primary_role
   const roleLabel = role ? ROLE_CONFIG[role].label : 'Tanpa role'
-  const displayName = role === 'mentor' ? profile.name : user.name
+  const usesPreview = role === 'siswa' || role === 'karyawan'
+  const displayName = role === 'mentor' ? profile.name : usesPreview ? preview.name : user.name
+  const displayAvatar = role === 'mentor' ? profile.avatar : usesPreview ? preview.avatar || undefined : undefined
   // Profil untuk semua role; Pembayaran hanya untuk role yang punya halamannya.
   const links = role
     ? [
@@ -127,7 +132,7 @@ export function UserMenu({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
         onClick={() => setOpen(!open)}
         className={`flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 transition-colors ${text}`}
       >
-        <ProfileAvatar name={displayName} avatar={role === 'mentor' ? profile.avatar : undefined} className="h-8 w-8 text-base" />
+        <ProfileAvatar name={displayName} avatar={displayAvatar} className="h-8 w-8 text-base" />
         <span className="hidden text-left leading-tight sm:block">
           <span className="block max-w-[10rem] truncate text-sm font-semibold">{displayName}</span>
           <span className={`block text-xs ${sub}`}>{roleLabel}</span>

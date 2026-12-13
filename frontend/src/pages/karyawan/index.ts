@@ -1,13 +1,14 @@
 import { createElement, type ComponentType } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import type { ExtraRoute } from '../../config/navigation'
-import ProfilePage from '../shared/ProfilePage'
+import SecurityPage from '../shared/SecurityPage'
 import KaryawanDashboard from './Dashboard'
 import KaryawanLaporan from './Laporan'
 import KaryawanNotifikasi from './Notifikasi'
 import KaryawanPelatihan from './Pelatihan'
 import KaryawanPelatihanDetail from './PelatihanDetail'
 import KaryawanPembayaran from './Pembayaran'
+import KaryawanProfil from './Profil'
 import KaryawanSertifikat from './Sertifikat'
 import KaryawanSertifikatDetail from './SertifikatDetail'
 import KaryawanWebinar from './Webinar'
@@ -22,7 +23,7 @@ export const karyawanPages: Record<string, ComponentType> = {
   reports: KaryawanLaporan,
   payments: KaryawanPembayaran,
   notifications: KaryawanNotifikasi,
-  profile: ProfilePage,
+  profile: KaryawanProfil,
 }
 
 /** Menu Katalog sudah dihapus: tautan lama diarahkan ke tab "Jelajahi" di halaman Pelatihan/Webinar. */
@@ -38,4 +39,5 @@ export const karyawanRoutes: ExtraRoute[] = [
   { path: 'webinars/:webinarId', Page: KaryawanWebinarDetail },
   { path: 'certificates/:certificateId', Page: KaryawanSertifikatDetail },
   { path: 'catalog', Page: CatalogRedirect },
+  { path: 'security', Page: SecurityPage },
 ]
