@@ -2,8 +2,11 @@ import { ArrowLeft, BookOpen, ChevronRight, Clock, Filter as FilterIcon, Search,
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
+import { Notice } from '../../components/ui/Notice'
 import { useApiData } from '../../lib/useApiData'
 import { fetchKaryawanCourses } from './api'
+import { CourseTabs, useCourseTab } from './CourseTabs'
+import { JelajahiPelatihan } from './JelajahiPelatihan'
 import { formatRating, toTraining, type Training } from './pelatihanData'
 
 type Filter = 'all' | 'running' | 'done'
@@ -26,12 +29,14 @@ function applyFilter(trainings: Training[], filter: Filter): Training[] {
 }
 
 /**
- * Pelatihan Saya: hanya pelatihan yang SUDAH dibeli Karyawan.
- * Pelatihan yang belum dibeli ada di halaman Katalog agar keduanya tidak tercampur.
+ * Pelatihan (/karyawan/trainings): tab "Pelatihan Saya" berisi pelatihan yang SUDAH dibeli,
+ * tab "Jelajahi Pelatihan" berisi pelatihan yang belum dibeli beserta harganya.
  */
 export default function KaryawanPelatihan() {
+  const [tab, setTab] = useCourseTab()
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const list = useApiData(() => fetchKaryawanCourses('training'), [])
 
   const keyword = query.trim().toLowerCase()
@@ -46,73 +51,94 @@ export default function KaryawanPelatihan() {
         Kembali ke Dashboard
       </Link>
 
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-extrabold text-slate-800">Pelatihan Saya</h1>
-          <p className="mt-2 text-2xl italic text-slate-500">Lanjutkan pelatihan yang sudah Anda miliki</p>
-        </div>
-        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
-          <label className="relative w-full sm:w-80">
-            <span className="sr-only">Cari pelatihan saya</span>
-            <Search className="pointer-events-none absolute left-8 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-400" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Cari pelatihan..."
-              className="w-full rounded-full border border-slate-200 bg-white py-4 pl-20 pr-6 font-semibold italic text-slate-800 shadow-md placeholder:text-slate-400 focus:border-[#0085FF] focus:outline-none"
-            />
-          </label>
-          <Link
-            to="/karyawan/catalog"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#0085FF] px-5 py-2 text-sm font-bold text-[#0085FF] hover:bg-blue-50"
-          >
-            <BookOpen className="h-4 w-4" aria-hidden />
-            Jelajahi Katalog Pelatihan
-          </Link>
-        </div>
-      </div>
+      <h1 className="mt-5 text-4xl font-extrabold text-slate-800">Pelatihan</h1>
+      <CourseTabs
+        tab={tab}
+        onChange={(next) => {
+          setNotice(null)
+          setTab(next)
+        }}
+        mine="Pelatihan Saya"
+        explore="Jelajahi Pelatihan"
+      />
 
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3" role="group" aria-label="Filter pelatihan">
-        <FilterIcon className="h-8 w-8 fill-current text-slate-400" aria-hidden />
-        {FILTERS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setFilter(key)}
-            aria-pressed={filter === key}
-            className={`w-32 rounded-full py-2 text-xs font-bold transition-colors ${
-              filter === key ? 'bg-[#0085FF] text-white' : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {list.loading && !list.data && <Spinner label="Memuat pelatihan…" />}
-      {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
-
-      {list.data && list.data.length === 0 && (
-        <div className="mt-8 rounded-3xl bg-white shadow-md">
-          <EmptyState title="Belum ada pelatihan" description="Pelatihan yang Anda beli akan tampil di sini. Mulai dari katalog untuk menemukan pelatihan baru.">
-            <Link to="/karyawan/catalog" className="mt-4 rounded-full bg-[#0085FF] px-6 py-2 text-sm font-bold text-white hover:bg-blue-600">
-              Buka Katalog
-            </Link>
-          </EmptyState>
+      {notice && (
+        <div className="mt-6">
+          <Notice tone="success" onDismiss={() => setNotice(null)}>
+            {notice}
+          </Notice>
         </div>
       )}
 
-      {list.data && trainings.length === 0 && list.data.length > 0 && (
-        <p className="mt-8 rounded-3xl bg-white px-6 py-12 text-center text-slate-500 shadow-md">Tidak ada pelatihan yang cocok.</p>
-      )}
+      {tab === 'jelajahi' ? (
+        <JelajahiPelatihan
+          onPurchased={(title) => {
+            list.reload()
+            setTab('saya')
+            setNotice(`Pembayaran berhasil. ${title} sudah ada di Pelatihan Saya.`)
+          }}
+        />
+      ) : (
+        <>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-6">
+            <p className="text-xl italic text-slate-500">Lanjutkan pelatihan yang sudah Anda miliki</p>
+            <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
+              <label className="relative w-full sm:w-80">
+                <span className="sr-only">Cari pelatihan saya</span>
+                <Search className="pointer-events-none absolute left-8 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-400" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Cari pelatihan..."
+                  className="w-full rounded-full border border-slate-200 bg-white py-4 pl-20 pr-6 font-semibold italic text-slate-800 shadow-md placeholder:text-slate-400 focus:border-[#0085FF] focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
 
-      {trainings.length > 0 && (
-        <div className="mt-8 grid gap-7 md:grid-cols-2 xl:grid-cols-3">
-          {trainings.map((training) => (
-            <TrainingCard key={training.id} training={training} />
-          ))}
-        </div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3" role="group" aria-label="Filter pelatihan">
+            <FilterIcon className="h-8 w-8 fill-current text-slate-400" aria-hidden />
+            {FILTERS.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className={`w-32 rounded-full py-2 text-xs font-bold transition-colors ${
+                  filter === key ? 'bg-[#0085FF] text-white' : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {list.loading && !list.data && <Spinner label="Memuat pelatihan…" />}
+          {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
+
+          {list.data && list.data.length === 0 && (
+            <div className="mt-8 rounded-3xl bg-white shadow-md">
+              <EmptyState title="Belum ada pelatihan" description="Pelatihan yang Anda beli akan tampil di sini. Temukan pelatihan baru di tab Jelajahi Pelatihan.">
+                <button type="button" onClick={() => setTab('jelajahi')} className="mt-4 rounded-full bg-[#0085FF] px-6 py-2 text-sm font-bold text-white hover:bg-blue-600">
+                  Jelajahi Pelatihan
+                </button>
+              </EmptyState>
+            </div>
+          )}
+
+          {list.data && trainings.length === 0 && list.data.length > 0 && (
+            <p className="mt-8 rounded-3xl bg-white px-6 py-12 text-center text-slate-500 shadow-md">Tidak ada pelatihan yang cocok.</p>
+          )}
+
+          {trainings.length > 0 && (
+            <div className="mt-8 grid gap-7 md:grid-cols-2 xl:grid-cols-3">
+              {trainings.map((training) => (
+                <TrainingCard key={training.id} training={training} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   )

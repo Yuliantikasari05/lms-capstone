@@ -96,9 +96,9 @@ export const ROLE_CONFIG: Record<RoleSlug, RoleConfig> = {
       { key: 'overview', label: 'Ringkasan', path: '', icon: LayoutDashboard },
       { key: 'trainings', label: 'Pelatihan', path: 'trainings', icon: BookMarked },
       { key: 'webinars', label: 'Webinar', path: 'webinars', icon: Video },
-      { key: 'catalog', label: 'Katalog', path: 'catalog', icon: Compass },
       { key: 'certificates', label: 'Sertifikat', path: 'certificates', icon: Award },
       { key: 'reports', label: 'Laporan', path: 'reports', icon: FileText },
+      // Tidak ada sidebar Karyawan: item ini memunculkan "Pembayaran" di menu akun (di atas Logout).
       { key: 'payments', label: 'Pembayaran', path: 'payments', icon: CreditCard },
       { key: 'notifications', label: 'Notifikasi', path: 'notifications', icon: Bell },
       { key: 'profile', label: 'Profil', path: 'profile', icon: UserCircle },

@@ -113,9 +113,14 @@ export default function KaryawanPembayaran() {
       {history.data && history.data.items.length === 0 && (
         <div className="mt-8 rounded-3xl bg-white shadow-md">
           <EmptyState title="Belum ada pembayaran" description="Pembelian pelatihan atau webinar Anda akan tercatat di sini.">
-            <Link to="/karyawan/catalog" className="mt-4 rounded-full bg-[#0085FF] px-6 py-2 text-sm font-bold text-white hover:bg-blue-600">
-              Buka Katalog
-            </Link>
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <Link to="/karyawan/trainings?tab=jelajahi" className="rounded-full bg-[#0085FF] px-6 py-2 text-sm font-bold text-white hover:bg-blue-600">
+                Jelajahi Pelatihan
+              </Link>
+              <Link to="/karyawan/webinars?tab=jelajahi" className="rounded-full border border-[#0085FF] px-6 py-2 text-sm font-bold text-[#0085FF] hover:bg-blue-50">
+                Jelajahi Webinar
+              </Link>
+            </div>
           </EmptyState>
         </div>
       )}

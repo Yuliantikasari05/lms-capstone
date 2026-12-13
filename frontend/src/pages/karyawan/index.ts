@@ -1,8 +1,8 @@
-import type { ComponentType } from 'react'
+import { createElement, type ComponentType } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import type { ExtraRoute } from '../../config/navigation'
 import ProfilePage from '../shared/ProfilePage'
 import KaryawanDashboard from './Dashboard'
-import KaryawanKatalog from './Katalog'
 import KaryawanLaporan from './Laporan'
 import KaryawanNotifikasi from './Notifikasi'
 import KaryawanPelatihan from './Pelatihan'
@@ -18,7 +18,6 @@ export const karyawanPages: Record<string, ComponentType> = {
   overview: KaryawanDashboard,
   trainings: KaryawanPelatihan,
   webinars: KaryawanWebinar,
-  catalog: KaryawanKatalog,
   certificates: KaryawanSertifikat,
   reports: KaryawanLaporan,
   payments: KaryawanPembayaran,
@@ -26,9 +25,17 @@ export const karyawanPages: Record<string, ComponentType> = {
   profile: ProfilePage,
 }
 
+/** Menu Katalog sudah dihapus: tautan lama diarahkan ke tab "Jelajahi" di halaman Pelatihan/Webinar. */
+function CatalogRedirect() {
+  const [params] = useSearchParams()
+  const list = params.get('tab') === 'webinar' ? 'webinars' : 'trainings'
+  return createElement(Navigate, { to: `/karyawan/${list}?tab=jelajahi`, replace: true })
+}
+
 /** Halaman Karyawan di luar menu. */
 export const karyawanRoutes: ExtraRoute[] = [
   { path: 'trainings/:courseId', Page: KaryawanPelatihanDetail },
   { path: 'webinars/:webinarId', Page: KaryawanWebinarDetail },
   { path: 'certificates/:certificateId', Page: KaryawanSertifikatDetail },
+  { path: 'catalog', Page: CatalogRedirect },
 ]
