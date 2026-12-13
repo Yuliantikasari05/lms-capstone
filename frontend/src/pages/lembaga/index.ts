@@ -1,11 +1,12 @@
 import type { ComponentType } from 'react'
 import type { ExtraRoute } from '../../config/navigation'
-import ProfilePage from '../shared/ProfilePage'
+import SecurityPage from '../shared/SecurityPage'
 import LembagaDashboard from './Dashboard'
 import LembagaJelajahi from './Jelajahi'
 import LembagaKelolaModul from './KelolaModul'
 import LembagaKelolaSiswa from './KelolaSiswa'
 import LembagaPengaturan from './Pengaturan'
+import LembagaProfil from './Profil'
 import LembagaVoucher from './Voucher'
 import TambahModul from './TambahModul'
 import DetailModulSessions from './DetailModulSessions'
@@ -20,7 +21,7 @@ export const lembagaPages: Record<string, ComponentType> = {
   explore: LembagaJelajahi,
   students: LembagaKelolaSiswa,
   vouchers: LembagaVoucher,
-  profile: ProfilePage,
+  profile: LembagaProfil,
   settings: LembagaPengaturan,
 }
 
@@ -31,4 +32,5 @@ export const lembagaRoutes: ExtraRoute[] = [
   { path: 'modules/:moduleId/sessions', Page: DetailModulSessions },
   { path: 'modules/:moduleId/discussions/:discussionId', Page: DiscussionDetail },
   { path: 'students/:studentId', Page: DetailSiswa },
+  { path: 'security', Page: SecurityPage },
 ]
