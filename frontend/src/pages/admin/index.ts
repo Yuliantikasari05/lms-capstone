@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { ExtraRoute } from '../../config/navigation'
 import ProfilePage from '../shared/ProfilePage'
+import AdminAbsensi from './Absensi'
 import AdminDashboard from './AdminDashboard'
 import AdminGamifikasi from './Gamifikasi'
 import AdminLembagaBimbingan from './LembagaBimbingan'
@@ -18,6 +19,7 @@ export const adminPages: Record<string, ComponentType> = {
   users: UsersPage,
   courses: CoursesPage,
   certificates: AdminSertifikat,
+  attendance: AdminAbsensi,
   payments: AdminPembayaran,
   coupons: AdminManajemenKupon,
   gamification: AdminGamifikasi,

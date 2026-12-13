@@ -48,6 +48,7 @@ export default function AdminSertifikat() {
   const [reviewing, setReviewing] = useState<AdminCertificate | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [noteError, setNoteError] = useState('')
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const certificates = useApiData(() => fetchAdminCertificates(status, query), [status, query])
 
@@ -61,17 +62,20 @@ export default function AdminSertifikat() {
   function openReview(certificate: AdminCertificate) {
     setReviewing(certificate)
     setNote('')
+    setNoteError('')
     setNotice(null)
   }
 
   async function decide(decision: 'approved' | 'rejected') {
     if (!reviewing || busy) return
+    // Pesan wajib muncul di dalam modal review, bukan di halaman utama daftar sertifikat.
     if (decision === 'rejected' && note.trim().length < 3) {
-      setNotice({ tone: 'error', text: 'Alasan penolakan wajib diisi.' })
+      setNoteError('Isi alasan penolakan minimal 3 karakter sebelum menekan Tolak.')
       return
     }
 
     setBusy(true)
+    setNoteError('')
     setNotice(null)
     try {
       await reviewAdminCertificate(reviewing.id, decision, note.trim() || undefined)
@@ -84,7 +88,12 @@ export default function AdminSertifikat() {
       })
       certificates.reload()
     } catch (error) {
-      setNotice({ tone: 'error', text: toApiError(error).message })
+      const message = toApiError(error).message
+      if (decision === 'rejected') {
+        setNoteError(message)
+      } else {
+        setNotice({ tone: 'error', text: message })
+      }
     } finally {
       setBusy(false)
     }
@@ -274,12 +283,19 @@ export default function AdminSertifikat() {
             <Field id="certificate-note" label="Alasan penolakan (wajib bila menolak)">
               <textarea
                 id="certificate-note"
-                className={`${inputClass()} min-h-24 resize-y`}
+                className={`${inputClass()} min-h-24 resize-y${noteError ? ' border-rose-400 focus:border-rose-500' : ''}`}
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
+                onChange={(event) => { setNote(event.target.value); if (noteError) setNoteError('') }}
                 maxLength={1000}
+                aria-invalid={noteError ? true : undefined}
+                aria-describedby={noteError ? 'certificate-note-error' : undefined}
                 placeholder="Contoh: Data kehadiran belum lengkap."
               />
+              {noteError && (
+                <p id="certificate-note-error" role="alert" className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  <X className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{noteError}
+                </p>
+              )}
             </Field>
           </div>
         )}

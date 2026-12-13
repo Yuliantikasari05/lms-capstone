@@ -121,6 +121,9 @@ class RbacEnforcementTest extends TestCase
             ],
             'assignments.review' => [fn ($f) => ['POST', "$base/assignments/{$f->assignment->id}/review", ['decision' => 'approve']]],
 
+            'attendance.view' => [fn ($f) => ['GET', "$base/sessions/{$f->session->id}/attendances"]],
+            'attendance.manage' => [fn ($f) => ['PUT', "$base/sessions/{$f->session->id}/attendances", ['records' => [['user_id' => $f->student->id, 'status' => 'hadir']]]]],
+
             'coupons.view' => [fn ($f) => ['GET', "$base/coupons"], fn ($f) => ['GET', "$base/coupons/{$f->coupon->id}"]],
             'coupons.create' => [fn ($f) => ['POST', "$base/coupons", ['code' => 'RBAC'.random_int(100, 999), 'discount_type' => 'percentage', 'discount_value' => 10]]],
             'coupons.update' => [fn ($f) => ['PATCH', "$base/coupons/{$f->coupon->id}", ['name' => 'Diubah']]],
@@ -253,6 +256,9 @@ class RbacEnforcementTest extends TestCase
             'sessions.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/sessions"], fn ($f) => ['GET', "$b/sessions/{$f->session->id}"]],
             'sessions.update' => [fn ($f) => ['PATCH', "$b/sessions/{$f->session->id}", ['title' => 'Diubah']]],
             'sessions.delete' => [fn ($f) => ['DELETE', "$b/sessions/{$f->session->id}"]],
+
+            'session_attendance.read' => [fn ($f) => ['GET', "$b/sessions/{$f->session->id}/attendances"]],
+            'session_attendance.update' => [fn ($f) => ['PUT', "$b/sessions/{$f->session->id}/attendances", ['records' => [['user_id' => $f->student->id, 'status' => 'hadir']]]]],
 
             'assign_mentor.update' => [fn ($f) => ['PUT', "$b/courses/{$f->course->id}/mentor", ['mentor_id' => null]]],
 

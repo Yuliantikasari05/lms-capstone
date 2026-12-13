@@ -5,7 +5,7 @@ import type {
   Material,
   MaterialType,
 } from '../../features/courses/types'
-import { API_BASE_URL, api } from '../../lib/api'
+import { api } from '../../lib/api'
 import type { Paginated } from '../../types'
 import { listDiscussionPage, type Discussion } from '../../features/discussions/api'
 import { courseAudience } from './courseData'
@@ -144,7 +144,7 @@ function toMaterialItem(material: Material): CurriculumItem {
     durationMinutes: duration ?? undefined,
     resource: material.file?.name ?? material.external_url ?? '',
     // File materi privat: hanya bisa diambil lewat endpoint ber-otorisasi ini.
-    fileUrl: material.has_file ? `${API_BASE_URL}/materials/${material.id}/file` : null,
+    fileUrl: material.has_file ? `material:${material.id}` : null,
     externalUrl: material.external_url,
   }
 }

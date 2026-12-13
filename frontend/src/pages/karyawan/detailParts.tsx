@@ -1,6 +1,6 @@
 import { ArrowLeft, Award, BookOpen, ClipboardList, Clock, CreditCard, Download, Eye, Loader2, Lock, Play, PlusCircle, Star, User, Video } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { API_BASE_URL } from '../../lib/api'
+import { openMaterialFile } from '../../features/courses/materialFile'
 import { formatRating, type CourseMaterial, type TrainingModule } from './pelatihanData'
 
 /** Bagian yang dipakai bersama oleh halaman detail Pelatihan dan Webinar Karyawan. */
@@ -195,7 +195,7 @@ export function ModuleStats({ total }: { total: number }) {
 export function MaterialRow({ material, locked }: { material: CourseMaterial; locked: boolean }) {
   const open = () => {
     if (material.hasFile) {
-      window.open(`${API_BASE_URL}/materials/${material.id}/file`, '_blank', 'noopener')
+      void openMaterialFile(material.id).catch(() => window.alert('Materi tidak dapat dibuka. Coba lagi.'))
     } else if (material.externalUrl) {
       window.open(material.externalUrl, '_blank', 'noopener')
     }

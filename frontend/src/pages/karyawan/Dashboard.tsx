@@ -9,6 +9,8 @@ import { fetchKaryawanSummary } from './api'
 const SHORTCUTS: { label: string; to: string; Icon: LucideIcon }[] = [
   { label: 'Pelatihan', to: '/karyawan/trainings', Icon: Presentation },
   { label: 'Webinar', to: '/karyawan/webinars', Icon: MonitorPlay },
+  { label: 'Katalog', to: '/karyawan/catalog', Icon: Award },
+  { label: 'Pembayaran', to: '/karyawan/payments', Icon: BarChart3 },
   { label: 'Sertifikat', to: '/karyawan/certificates', Icon: Award },
   { label: 'Laporan', to: '/karyawan/reports', Icon: BarChart3 },
 ]

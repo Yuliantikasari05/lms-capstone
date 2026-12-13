@@ -142,6 +142,13 @@ final class Catalog
             ]),
 
             // ------------------------------------------------------------------ Mentor: siswa, tugas, ujian
+            self::act('curriculum', 'session_attendance', 'Absensi Sesi Bimbingan', 'Melihat dan mengisi kehadiran peserta pada tiap sesi kelas, pelatihan, atau webinar.', [
+                'read' => ['attendance.view', [self::ADMIN, self::MENTOR]],
+                'update' => ['attendance.manage', [self::ADMIN, self::MENTOR]],
+            ], labels: [
+                self::MENTOR => ['Absensi Sesi Kursus yang Saya Ampu', 'Mengisi kehadiran peserta pada sesi kursus yang Anda ampu.'],
+                self::ADMIN => ['Absensi Semua Sesi', 'Melihat dan mengoreksi kehadiran peserta pada semua sesi.'],
+            ], own: [self::MENTOR]),
             self::planned('students', 'mentor_students', 'Siswa yang Diampu', 'Melihat profil dan progres belajar siswa/karyawan yang diampu (FR-32).', [self::MENTOR => ['read']], $planned),
             self::act('assessment', 'assignments', 'Master Tugas dan Ujian', 'Membuat tugas atau ujian untuk siswa/karyawan (FR-33).', [
                 'create' => ['assignments.manage', [self::ADMIN, self::MENTOR]],

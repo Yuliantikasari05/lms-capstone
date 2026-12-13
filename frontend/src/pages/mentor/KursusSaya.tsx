@@ -78,7 +78,14 @@ function CourseCard({
         className="group block h-full"
       >
         <div className={`relative mx-4 mt-4 flex h-32 items-start justify-between bg-gradient-to-br ${style.gradient} p-3`}>
-          <span className={`rounded-md px-3 py-1 text-[10px] font-medium ${style.badge}`}>{style.label}</span>
+          <div className="flex flex-wrap gap-2">
+            <span className={`rounded-md px-3 py-1 text-[10px] font-medium ${style.badge}`}>{style.label}</span>
+            <span className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${
+              course.status === 'active' ? 'bg-emerald-100 text-emerald-800' : course.status === 'draft' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+            }`}>
+              {course.statusLabel}
+            </span>
+          </div>
           <span className="absolute bottom-3 right-3 flex h-7 w-7 items-center justify-center rounded-full bg-white/40 text-white shadow-sm transition group-hover:bg-white/70 group-hover:text-blue-900">
             <ChevronRight className="h-5 w-5" aria-hidden />
           </span>

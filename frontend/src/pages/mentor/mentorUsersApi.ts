@@ -30,9 +30,31 @@ export interface LearnerAssignmentReport {
   status: LearnerAssignmentStatus
 }
 
+export interface LearnerAttendanceRow {
+  sessionId: number
+  title: string
+  startsAt: string | null
+  status: 'hadir' | 'izin' | 'sakit' | 'alpa' | null
+  statusLabel: string
+  note: string | null
+}
+
+export interface LearnerAttendanceSummary {
+  total: number
+  hadir: number
+  izin: number
+  sakit: number
+  alpa: number
+  belum: number
+  marked: number
+  percent: number | null
+}
+
 export interface LearnerCourseReport extends MentorLearnerCourse {
   assignments: LearnerAssignmentReport[]
   progress: LearnerCourseProgress
+  attendance: LearnerAttendanceRow[]
+  attendanceSummary: LearnerAttendanceSummary
 }
 
 export interface LearnerModuleProgress {
@@ -97,6 +119,19 @@ interface ApiLearnerProgress {
     items_total: number
     percent: number
   }[]
+  attendance?: {
+    session_id: number
+    title: string
+    starts_at: string | null
+    status: string | null
+    status_label: string
+    note: string | null
+  }[]
+  attendance_summary?: LearnerAttendanceSummary
+}
+
+const EMPTY_ATTENDANCE_SUMMARY: LearnerAttendanceSummary = {
+  total: 0, hadir: 0, izin: 0, sakit: 0, alpa: 0, belum: 0, marked: 0, percent: null,
 }
 
 async function fetchAllPages<T>(
@@ -204,6 +239,15 @@ export async function fetchMentorLearnerProfile(userId: number): Promise<MentorL
     return {
       ...course,
       assignments: reports,
+      attendance: (progressResponse.data.data.attendance ?? []).map((row) => ({
+        sessionId: row.session_id,
+        title: row.title,
+        startsAt: row.starts_at,
+        status: (row.status ?? null) as LearnerAttendanceRow['status'],
+        statusLabel: row.status_label,
+        note: row.note,
+      })),
+      attendanceSummary: progressResponse.data.data.attendance_summary ?? EMPTY_ATTENDANCE_SUMMARY,
       progress: {
         itemsDone: progressResponse.data.data.items_done,
         itemsTotal: progressResponse.data.data.items_total,

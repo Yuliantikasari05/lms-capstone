@@ -48,6 +48,7 @@ import {
 } from './curriculumApi'
 import { SessionScheduleFields } from './SessionScheduleFields'
 import type { SessionScheduleDetails } from './sessionData'
+import { materialFileObjectUrl } from '../../features/courses/materialFile'
 import { googleDriveEmbedUrl, isDirectVideoUrl, videoEmbedUrl } from './materialPreview'
 
 type ItemSelection = CurriculumItemType
@@ -1104,7 +1105,8 @@ function AggregateItems({
 }
 
 function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClose: () => void }) {
-  const previewUrl = item.fileUrl || item.externalUrl || ''
+  const previewUrl = item.externalUrl || ''
+  const hasFile = Boolean(item.fileUrl && item.materialId)
   const isPdf = (item.materialFormat ?? '').toLowerCase().includes('pdf')
   const isVideo = item.materialType === 'video' || item.materialFormat === 'Video'
   const externalVideoEmbed = item.externalUrl ? videoEmbedUrl(item.externalUrl) : null
@@ -1112,6 +1114,36 @@ function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClos
   const [videoFileUrl, setVideoFileUrl] = useState<string | null>(null)
   const [videoPreviewLoading, setVideoPreviewLoading] = useState(false)
   const [videoPreviewError, setVideoPreviewError] = useState<string | null>(null)
+  const [fileBlobUrl, setFileBlobUrl] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+
+  // File materi privat: ambil lewat API (blob), jangan buka URL endpoint mentah di tab baru.
+  useEffect(() => {
+    if (!hasFile || !item.materialId || isVideo) return
+
+    let cancelled = false
+    let objectUrl: string | null = null
+
+    setFileBlobUrl(null)
+    setFileError(null)
+    materialFileObjectUrl(item.materialId)
+      .then((url) => {
+        objectUrl = url
+        if (cancelled) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        setFileBlobUrl(url)
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled) setFileError(toApiError(failure).message)
+      })
+
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [hasFile, isVideo, item.materialId])
 
   useEffect(() => {
     let cancelled = false
@@ -1161,8 +1193,8 @@ function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClos
     >
       <div className="space-y-3">
         <p className="text-xs text-slate-500">{item.materialFormat ?? item.detail}{item.resource ? ` · ${item.resource}` : ''}</p>
-        {previewUrl && isPdf ? (
-          <iframe title={`Pratinjau ${item.title}`} src={previewUrl} className="h-[65vh] w-full rounded-lg border border-slate-200" />
+        {(fileBlobUrl || previewUrl) && isPdf ? (
+          <iframe title={`Pratinjau ${item.title}`} src={(fileBlobUrl || previewUrl) as string} className="h-[65vh] w-full rounded-lg border border-slate-200" />
         ) : isVideo && videoPreviewLoading ? (
           <div role="status" className="flex aspect-video items-center justify-center rounded-lg bg-slate-950 text-sm text-white/80">Memuat pratinjau video…</div>
         ) : isVideo && videoPreviewError ? (
@@ -1183,18 +1215,23 @@ function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClos
           <video controls playsInline src={item.externalUrl} className="aspect-video w-full rounded-lg bg-black" />
         ) : driveEmbed ? (
           <iframe title={`Pratinjau ${item.title}`} src={driveEmbed} className="h-[65vh] w-full rounded-lg border border-slate-200" />
-        ) : previewUrl ? (
+        ) : (previewUrl || hasFile) ? (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-5 text-center">
             {isVideo ? <Video className="mx-auto h-8 w-8 text-brand-600" aria-hidden /> : <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden />}
             <p className="mt-2 text-xs text-slate-600">{isVideo ? 'Video ini tidak dapat disematkan. Buka tautannya untuk menonton.' : 'Buka atau unduh file untuk melihat isinya.'}</p>
-            <a
-              href={previewUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"
-            >
-              <Play className="h-4 w-4" aria-hidden />{isVideo ? 'Buka video' : 'Buka materi'}
-            </a>
+            {fileError && <p role="alert" className="mt-2 text-xs text-rose-700">{fileError}</p>}
+            {fileBlobUrl || previewUrl ? (
+              <a
+                href={fileBlobUrl || previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+              >
+                <Play className="h-4 w-4" aria-hidden />{isVideo ? 'Buka video' : 'Buka materi'}
+              </a>
+            ) : (
+              <p role="status" className="mt-3 text-xs text-slate-500">Menyiapkan berkas…</p>
+            )}
           </div>
         ) : (
           <p role="status" className="rounded-lg bg-amber-50 p-4 text-xs leading-5 text-amber-800">

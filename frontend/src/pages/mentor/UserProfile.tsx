@@ -113,6 +113,10 @@ export default function MentorUserProfile() {
     : null
   const submittedCount = assignments.filter((assignment) => assignment.submittedAt !== null).length
   const profileLabel = learner.audience === 'Siswa' ? 'Profil siswa' : 'Profil karyawan'
+  const attendanceRows = profile.courses.flatMap((course) => course.attendance)
+  const presentSessions = attendanceRows.filter((row) => row.status === 'hadir').length
+  const markedSessions = attendanceRows.filter((row) => row.status !== null).length
+  const attendancePercent = markedSessions > 0 ? Math.round(presentSessions / markedSessions * 100) : null
 
   return (
     <div className="space-y-5">
@@ -179,6 +183,9 @@ export default function MentorUserProfile() {
             <CourseLearningProgressList courses={profile.courses} />
           </section>
           <section className="lg:col-span-2">
+            <CourseAttendanceList courses={profile.courses} />
+          </section>
+          <section className="lg:col-span-2">
             <CourseAssignmentList courses={profile.courses} />
           </section>
         </div>
@@ -188,9 +195,12 @@ export default function MentorUserProfile() {
           averageScore={averageScore}
           submittedCount={submittedCount}
           totalAssignments={assignments.length}
+          attendancePercent={attendancePercent}
+          presentSessions={presentSessions}
+          markedSessions={markedSessions}
         />
       )}
-      <p className="text-center text-[11px] text-slate-400">Progres materi dihitung dari status penyelesaian siswa, sedangkan tugas dihitung selesai setelah dikumpulkan. Data kehadiran belum tersedia untuk tampilan Mentor.</p>
+      <p className="text-center text-[11px] text-slate-400">Progres materi dihitung dari status penyelesaian peserta, tugas dihitung selesai setelah dikumpulkan, dan kehadiran berasal dari absensi sesi yang diisi Mentor atau Admin.</p>
     </div>
   )
 }
@@ -329,6 +339,67 @@ function CourseAssignmentList({ courses }: { courses: LearnerCourseReport[] }) {
   )
 }
 
+const ATTENDANCE_STYLES: Record<string, string> = {
+  hadir: 'bg-green-50 text-green-700',
+  izin: 'bg-amber-50 text-amber-700',
+  sakit: 'bg-blue-50 text-blue-700',
+  alpa: 'bg-rose-50 text-rose-700',
+}
+
+function CourseAttendanceList({ courses }: { courses: LearnerCourseReport[] }) {
+  if (courses.length === 0) return null
+
+  return (
+    <section className="space-y-3">
+      <header>
+        <h2 className="text-sm font-semibold text-slate-900">Kehadiran per sesi</h2>
+        <p className="mt-1 text-xs text-slate-500">Diisi Mentor pengampu atau Admin pada setiap sesi kursus.</p>
+      </header>
+      {courses.map((course) => (
+        <article key={course.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <h3 className="text-sm font-semibold text-slate-900">{course.title}</h3>
+            <span className="text-xs text-slate-600">
+              Hadir {course.attendanceSummary.hadir}/{course.attendanceSummary.marked || 0} sesi terisi
+              {course.attendanceSummary.percent !== null && ` · ${course.attendanceSummary.percent}%`}
+            </span>
+          </header>
+          {course.attendance.length === 0 ? (
+            <p className="px-4 py-5 text-xs text-slate-500">Belum ada sesi pada kursus ini.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[34rem] text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Sesi</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Tanggal</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Kehadiran</th>
+                    <th scope="col" className="px-4 py-2.5 font-medium">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {course.attendance.map((row) => (
+                    <tr key={row.sessionId}>
+                      <td className="px-4 py-2.5 font-medium text-slate-800">{row.title}</td>
+                      <td className="px-4 py-2.5 text-slate-600">{formatDate(row.startsAt)}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex rounded-md px-2.5 py-1 text-[10px] font-medium ${row.status ? ATTENDANCE_STYLES[row.status] : 'bg-slate-100 text-slate-600'}`}>
+                          {row.statusLabel}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600">{row.note ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  )
+}
+
 function CourseLearningProgressList({ courses }: { courses: LearnerCourseReport[] }) {
   if (courses.length === 0) return null
 
@@ -451,11 +522,17 @@ function LearnerReport({
   averageScore,
   submittedCount,
   totalAssignments,
+  attendancePercent,
+  presentSessions,
+  markedSessions,
 }: {
   profile: MentorLearnerProfile
   averageScore: number | null
   submittedCount: number
   totalAssignments: number
+  attendancePercent: number | null
+  presentSessions: number
+  markedSessions: number
 }) {
   const [query, setQuery] = useState('')
   const filteredCourses = useMemo(
@@ -476,7 +553,7 @@ function LearnerReport({
         <ReportMetric icon={Star} label="Rata-rata nilai" value={averageScore === null ? '—' : `${averageScore}/100`} tone="blue" />
         <ReportMetric icon={CheckCircle2} label="Tugas dikumpulkan" value={`${submittedCount}/${totalAssignments}`} tone="green" />
         <ReportMetric icon={BookOpen} label="Kelas diikuti" value={String(profile.courses.length)} detail="Kelas terdaftar aktif" tone="orange" />
-        <ReportMetric icon={Clock3} label="Kehadiran" value="—" detail="Belum tersedia di API Mentor" tone="purple" />
+        <ReportMetric icon={Clock3} label="Kehadiran" value={attendancePercent === null ? '—' : `${attendancePercent}%`} detail={`${presentSessions} dari ${markedSessions} sesi terisi`} tone="purple" />
       </section>
 
       {profile.courses.length === 0 ? (

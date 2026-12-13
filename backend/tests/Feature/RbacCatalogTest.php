@@ -110,7 +110,7 @@ class RbacCatalogTest extends TestCase
     {
         $this->assertEqualsCanonicalizing([
             'dashboard.mentor', 'courses.view', 'courses.create', 'courses.update', 'content.manage',
-            'assignments.view', 'assignments.manage', 'assignments.grade',
+            'assignments.view', 'assignments.manage', 'assignments.grade', 'attendance.view', 'attendance.manage',
         ], Catalog::assignable(Catalog::MENTOR));
         // Lembaga membangun programnya sendiri dan mengelola siswa, voucher, harga, profil, serta laporan miliknya.
         $this->assertEqualsCanonicalizing([

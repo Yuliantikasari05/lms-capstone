@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AdminCertificateController;
 use App\Http\Controllers\Api\V1\Karyawan\KaryawanCertificateController;
+use App\Http\Controllers\Api\V1\MyAttendanceController;
 use App\Http\Controllers\Api\V1\Karyawan\KaryawanCourseController;
 use App\Http\Controllers\Api\V1\Karyawan\KaryawanProgressController;
 use App\Http\Controllers\Api\V1\Karyawan\KaryawanReportController;
@@ -31,6 +32,7 @@ Route::post('karyawan/materials/{material}/study', [KaryawanProgressController::
 
 // Kehadiran sesi pelatihan/webinar.
 Route::post('karyawan/sessions/{session}/join', [KaryawanProgressController::class, 'join'])->middleware('permission:karyawan.sessions.join');
+Route::get('karyawan/attendance', MyAttendanceController::class)->middleware('permission:karyawan.learning.view');
 
 // Tugas dan evaluasi (mengisi syarat nilai sertifikat).
 Route::get('karyawan/assignments', [StudentAssignmentController::class, 'index'])->middleware('permission:karyawan.assignments.submit');

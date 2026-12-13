@@ -38,7 +38,8 @@ export interface GatewayMeta {
   client_key: string | null
   is_production: boolean
   snap_script_url: string
-  simulated: boolean
+  /** true bila server key + client key Midtrans sudah diatur. */
+  ready: boolean
 }
 
 export interface PaymentHistory {

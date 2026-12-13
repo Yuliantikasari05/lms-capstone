@@ -11,6 +11,7 @@ use App\Models\Enrollment;
 use App\Models\User;
 use App\Notifications\LearningNotification;
 use App\Services\StudentLearningService;
+use App\Support\Attendance\AttendanceService;
 use App\Support\Like;
 use App\Support\Notifications\NotificationRecipients;
 use Illuminate\Database\Eloquent\Builder;
@@ -53,8 +54,8 @@ class EnrollmentController extends Controller
         return EnrollmentResource::collection($enrollments);
     }
 
-    /** Progres konten kurikulum untuk peserta aktif pada kursus yang boleh dilihat aktor. */
-    public function progress(Course $course, User $learner, StudentLearningService $learning): JsonResponse
+    /** Progres konten kurikulum dan rekap absensi peserta aktif pada kursus yang boleh dilihat aktor. */
+    public function progress(Course $course, User $learner, StudentLearningService $learning, AttendanceService $attendance): JsonResponse
     {
         Gate::authorize('viewEnrollments', $course);
 
@@ -67,9 +68,13 @@ class EnrollmentController extends Controller
             'Peserta tidak terdaftar aktif pada kursus ini.',
         );
 
+        $attendanceReport = $attendance->forCourse($course, $learner);
+
         return response()->json(['data' => [
             'course_id' => $course->id,
             ...$learning->curriculumProgress($learner, $course),
+            'attendance' => $attendanceReport['items'],
+            'attendance_summary' => $attendanceReport['summary'],
         ]]);
     }
 
