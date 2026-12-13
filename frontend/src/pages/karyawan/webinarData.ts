@@ -15,11 +15,16 @@ export interface Webinar {
   speaker: string
   speakerTitle: string
   price: number
+  /** Contoh: "Rp 100.000" atau "Gratis". */
+  priceLabel: string
+  isFree: boolean
   rating: number | null
   purchased: boolean
   certificateEligible: boolean
   start: string
   end: string
+  /** false bila belum ada sesi: start/end hanya perkiraan, tampilkan "Jadwal menyusul". */
+  scheduled: boolean
   /** Sesi terdekat untuk tombol "Bergabung". */
   sessionId: number | null
   modulesCount: number
@@ -46,11 +51,14 @@ export function toWebinar(card: KaryawanCourseCard): Webinar {
     speaker: card.mentor ?? 'Mentor',
     speakerTitle: 'Mentor',
     price: card.price,
+    priceLabel: card.is_free ? 'Gratis' : card.price_label,
+    isFree: card.is_free,
     rating: null,
     purchased: card.is_enrolled,
     certificateEligible: false,
     start,
     end,
+    scheduled: Boolean(card.next_session?.starts_at),
     sessionId: card.next_session?.id ?? null,
     modulesCount: card.modules_count,
     modules: [],
@@ -70,11 +78,14 @@ export function toWebinarDetail(detail: KaryawanCourseDetail): Webinar {
     speaker: detail.mentor?.name ?? 'Mentor',
     speakerTitle: 'Mentor',
     price: detail.price,
+    priceLabel: detail.is_free ? 'Gratis' : detail.price_label,
+    isFree: detail.is_free,
     rating: null,
     purchased: detail.is_enrolled,
     certificateEligible: detail.certificate.eligibility?.eligible ?? false,
     start,
     end,
+    scheduled: Boolean(detail.sessions[0]?.starts_at),
     sessionId: detail.sessions[0]?.id ?? null,
     modulesCount: detail.modules.length,
     modules: detail.modules.map((module, index) => ({
@@ -94,6 +105,11 @@ export function toWebinarDetail(detail: KaryawanCourseDetail): Webinar {
       })),
     ),
   }
+}
+
+/** Sesi sudah lewat (hanya untuk webinar yang jadwalnya sudah ada). */
+export function isFinished(webinar: Webinar, now = Date.now()): boolean {
+  return webinar.scheduled && Date.parse(webinar.end) < now
 }
 
 /** Tombol Bergabung aktif mulai 15 menit sebelum sesi dimulai sampai sesi selesai. */
