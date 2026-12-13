@@ -340,3 +340,9 @@ export function studentMaterialFileUrl(materialId: number): string {
 export async function fetchMaterialFile(materialId: number): Promise<Blob> {
   return (await api.get<Blob>(`/materials/${materialId}/file`, { responseType: 'blob' })).data
 }
+
+/** Jenis berkas materi (Content-Type) tanpa mengunduh isinya, untuk memilih penampil yang cocok. */
+export async function fetchMaterialFileType(materialId: number): Promise<string> {
+  const response = await api.head(`/materials/${materialId}/file`)
+  return String(response.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
+}
