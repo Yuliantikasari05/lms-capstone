@@ -1,10 +1,10 @@
 import { ArrowLeft, Check, CircleCheck, Download, ExternalLink, FileX, Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { useApiData } from '../../lib/useApiData'
 import { MATERIAL_ICON, learnPath, materialMeta } from './shared'
-import { completeMaterial, fetchMaterialFile, fetchStudentCourse, recordStudyMinute, studentMaterialFileUrl, type StudentMaterial } from './studentApi'
+import { completeMaterial, fetchMaterialFile, fetchMaterialFileType, fetchStudentCourse, recordStudyMinute, studentMaterialFileUrl, type StudentMaterial } from './studentApi'
 
 /** Konten Materi (/siswa/materials/:courseId/learn/:materialId?): isi materi di kiri, daftar materi kursus di kanan. */
 export default function SiswaMateriBelajar() {
@@ -172,7 +172,10 @@ function TitleBar({ backTo, title }: { backTo: string; title: string }) {
   )
 }
 
-/** Isi materi sesuai jenisnya: video diputar, PDF ditampilkan, selain itu tombol unduh atau buka tautan. */
+/**
+ * Isi materi sesuai jenisnya: video diputar, PDF/Word/teks ditampilkan, tautan YouTube dan Google Docs/Drive disematkan.
+ * Selebihnya (PowerPoint, Excel, .doc lama, situs lain) memakai tombol unduh atau buka di tab baru.
+ */
 function MaterialContent({ material }: { material: StudentMaterial }) {
   const fileUrl = material.has_file ? studentMaterialFileUrl(material.id) : null
   const link = safeUrl(material.external_url)
@@ -193,6 +196,22 @@ function MaterialContent({ material }: { material: StudentMaterial }) {
     )
   }
   if (material.type === 'pdf' && fileUrl) return <PdfViewer material={material} downloadUrl={fileUrl} />
+  if (material.type === 'document' && fileUrl) return <DocumentViewer material={material} downloadUrl={fileUrl} />
+  const google = link ? googleEmbedUrl(link) : null
+  if (link && google) {
+    return (
+      <div>
+        <iframe src={google} title={material.title} allow="autoplay; fullscreen" allowFullScreen className="h-[75vh] w-full rounded-t-xl bg-slate-100" />
+        <p className="flex flex-wrap items-center justify-end gap-x-2 px-3 pt-2 text-xs text-slate-500">
+          Tidak tampil?
+          <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline">
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            Buka materi di tab baru
+          </a>
+        </p>
+      </div>
+    )
+  }
 
   const Icon = MATERIAL_ICON[material.type]
   return (
@@ -265,6 +284,133 @@ function PdfViewer({ material, downloadUrl }: { material: StudentMaterial; downl
   )
 }
 
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const TEXT_MIMES = ['text/plain', 'text/csv']
+/** Batas teks yang ditampilkan agar berkas teks besar tidak membuat halaman berat. */
+const TEXT_LIMIT = 200_000
+
+type DocumentState =
+  | { kind: 'loading' }
+  | { kind: 'docx'; blob: Blob }
+  | { kind: 'text'; text: string; truncated: boolean }
+  | { kind: 'unsupported' }
+  | { kind: 'failed' }
+
+/**
+ * Berkas dokumen: jenisnya dicek dulu (tanpa mengunduh isi). Word .docx dan teks (.txt/.csv) ditampilkan di halaman;
+ * jenis lain (.doc, PowerPoint, Excel) belum bisa ditampilkan browser sehingga tetap diunduh.
+ */
+function DocumentViewer({ material, downloadUrl }: { material: StudentMaterial; downloadUrl: string }) {
+  const [state, setState] = useState<DocumentState>({ kind: 'loading' })
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async (): Promise<DocumentState> => {
+      const type = await fetchMaterialFileType(material.id)
+      if (type === DOCX_MIME) return { kind: 'docx', blob: await fetchMaterialFile(material.id) }
+      if (TEXT_MIMES.includes(type)) {
+        const text = await (await fetchMaterialFile(material.id)).text()
+        return { kind: 'text', text: text.slice(0, TEXT_LIMIT), truncated: text.length > TEXT_LIMIT }
+      }
+      return { kind: 'unsupported' }
+    }
+    setState({ kind: 'loading' })
+    load()
+      .then((next) => !cancelled && setState(next))
+      .catch(() => !cancelled && setState({ kind: 'failed' }))
+    return () => {
+      cancelled = true
+    }
+  }, [material.id])
+
+  if (state.kind === 'docx') return <DocxView blob={state.blob} material={material} downloadUrl={downloadUrl} />
+  if (state.kind === 'text') {
+    return (
+      <div className="h-[75vh] overflow-auto rounded-t-xl bg-slate-50 p-6">
+        <pre className="whitespace-pre-wrap break-words font-mono text-sm text-slate-800">{state.text}</pre>
+        {state.truncated && <p className="mt-4 text-xs text-slate-500">Berkas terlalu panjang, hanya sebagian yang ditampilkan. Unduh untuk melihat semuanya.</p>}
+      </div>
+    )
+  }
+  if (state.kind === 'loading') return <ContentStatus>Memuat dokumen…</ContentStatus>
+  return (
+    <DownloadFallback
+      downloadUrl={downloadUrl}
+      label={`Unduh ${material.type_label}`}
+      message={state.kind === 'failed' ? 'Dokumen gagal dimuat.' : 'Pratinjau belum tersedia untuk jenis berkas ini.'}
+    />
+  )
+}
+
+/** Dokumen Word digambar di browser dengan docx-preview; pustakanya baru dimuat saat dibutuhkan. */
+function DocxView({ blob, material, downloadUrl }: { blob: Blob; material: StudentMaterial; downloadUrl: string }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [status, setStatus] = useState<'rendering' | 'ready' | 'failed'>('rendering')
+
+  useEffect(() => {
+    let cancelled = false
+    // Digambar ke elemen sementara lalu dipindahkan, agar render yang dibatalkan tidak menimpa hasil render terbaru.
+    const target = document.createElement('div')
+    setStatus('rendering')
+    import('docx-preview')
+      .then(({ renderAsync }) =>
+        renderAsync(blob, target, undefined, {
+          ignoreWidth: true,
+          ignoreLastRenderedPageBreak: true,
+          useBase64URL: true,
+          renderComments: false,
+        }),
+      )
+      .then(() => {
+        if (cancelled || !containerRef.current) return
+        containerRef.current.replaceChildren(...Array.from(target.childNodes))
+        setStatus('ready')
+      })
+      .catch(() => !cancelled && setStatus('failed'))
+    return () => {
+      cancelled = true
+    }
+  }, [blob])
+
+  if (status === 'failed') return <DownloadFallback downloadUrl={downloadUrl} label={`Unduh ${material.type_label}`} message="Dokumen gagal ditampilkan." />
+
+  return (
+    <div className="relative">
+      <div
+        ref={containerRef}
+        aria-label={material.title}
+        className="h-[75vh] overflow-auto rounded-t-xl bg-slate-100 [&_.docx-wrapper>section]:w-full [&_.docx-wrapper>section]:max-w-full [&_.docx-wrapper]:!bg-slate-100 [&_.docx-wrapper]:!p-4"
+      />
+      {status === 'rendering' && (
+        <div className="absolute inset-0">
+          <ContentStatus>Memuat dokumen…</ContentStatus>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ContentStatus({ children }: { children: string }) {
+  return (
+    <div className="flex aspect-video w-full items-center justify-center rounded-t-xl bg-slate-100 text-sm text-slate-500" role="status">
+      <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden />
+      {children}
+    </div>
+  )
+}
+
+function DownloadFallback({ downloadUrl, label, message }: { downloadUrl: string; label: string; message: string }) {
+  return (
+    <div className="flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-t-xl bg-slate-100 px-6 text-center text-sm text-slate-500">
+      <p>{message}</p>
+      <a href={downloadUrl} className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700">
+        <Download className="h-4 w-4" aria-hidden />
+        {label}
+      </a>
+    </div>
+  )
+}
+
 /** Hanya tautan http/https yang boleh dibuka (mencegah tautan javascript: dan sejenisnya). */
 function safeUrl(url: string | null): string | null {
   if (!url) return null
@@ -286,4 +432,21 @@ function youtubeEmbedUrl(url: string): string | null {
     id = pathname === '/watch' ? searchParams.get('v') : (pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1] ?? null)
   }
   return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null
+}
+
+/**
+ * Tautan Google Docs/Sheets/Slides/Drive diubah ke alamat /preview, satu-satunya bentuk yang boleh disematkan.
+ * Dokumen harus dibagikan "Siapa saja yang memiliki link" agar terlihat oleh siswa.
+ */
+function googleEmbedUrl(url: string): string | null {
+  const { hostname, pathname } = new URL(url)
+  if (hostname === 'docs.google.com') {
+    const match = pathname.match(/^\/(document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([\w-]{20,})/)
+    if (match) return `https://docs.google.com/${match[1]}/d/${match[2]}/preview`
+  }
+  if (hostname === 'drive.google.com') {
+    const match = pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([\w-]{20,})/)
+    if (match) return `https://drive.google.com/file/d/${match[1]}/preview`
+  }
+  return null
 }
