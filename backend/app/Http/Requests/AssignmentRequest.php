@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Assignment;
 use App\Models\AssignmentQuestion;
 use App\Models\Course;
+use App\Models\CourseModule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -51,6 +52,9 @@ class AssignmentRequest extends FormRequest
             'late_penalty' => ['nullable', 'integer', 'min:0', 'max:100'],
             'xp_points' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['sometimes', 'boolean'],
+            'course_module_id' => $this->isUpdate()
+                ? ['sometimes', 'nullable', 'integer', Rule::exists('course_modules', 'id')]
+                : ['prohibited'],
 
             'questions' => [...$sometimes, 'required', 'array', 'min:1'],
             'questions.*.type' => ['required', Rule::in(AssignmentQuestion::TYPES)],
@@ -88,6 +92,22 @@ class AssignmentRequest extends FormRequest
                     if (count($options) < 2) {
                         $validator->errors()->add("questions.{$index}.options", 'Pilihan ganda membutuhkan minimal dua opsi jawaban.');
                     }
+                }
+            }
+
+            if ($this->exists('course_module_id') && $this->input('course_module_id') !== null) {
+                $module = CourseModule::query()->find($this->integer('course_module_id'));
+                $assignment = $this->route('assignment');
+                $courseId = $assignment instanceof Assignment
+                    ? $assignment->course_id
+                    : $this->route('course')?->id;
+
+                if ($module === null || $module->course_id !== $courseId) {
+                    $validator->errors()->add('course_module_id', 'Modul harus berasal dari kursus yang sama dengan tugas.');
+                } elseif ($assignment instanceof Assignment
+                    && ($assignment->status !== Assignment::STATUS_APPROVED
+                        || ! ($this->has('is_active') ? $this->boolean('is_active') : $assignment->is_active))) {
+                    $validator->errors()->add('course_module_id', 'Hanya tugas yang sudah disetujui dan aktif yang dapat ditambahkan ke kurikulum.');
                 }
             }
         }];

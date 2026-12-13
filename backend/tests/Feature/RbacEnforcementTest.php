@@ -102,7 +102,7 @@ class RbacEnforcementTest extends TestCase
                 fn ($f) => ['GET', "$base/sessions/{$f->session->id}/meeting-link"],
                 fn ($f) => ['DELETE', "$base/sessions/{$f->session->id}"],
             ],
-            'enrollments.manage' => [fn ($f) => ['GET', "$base/courses/{$f->course->id}/enrollments"], fn ($f) => ['DELETE', "$base/enrollments/{$f->enrollment->id}"]],
+            'enrollments.manage' => [fn ($f) => ['GET', "$base/courses/{$f->course->id}/enrollment-candidates"], fn ($f) => ['POST', "$base/courses/{$f->course->id}/enrollments", ['user_ids' => [$f->student->id]]], fn ($f) => ['DELETE', "$base/enrollments/{$f->enrollment->id}"]],
 
             'assignments.view' => [fn ($f) => ['GET', "$base/assignments"], fn ($f) => ['GET', "$base/assignments/{$f->assignment->id}"]],
             'assignments.manage' => [
@@ -258,7 +258,7 @@ class RbacEnforcementTest extends TestCase
             'grading.read' => [fn ($f) => ['GET', "$b/assignments/{$f->assignment->id}/submissions"]],
             'grading.update' => [fn ($f) => ['PATCH', "$b/submissions/{$f->submission->id}", ['score' => 90]]],
             'participants.create' => [fn ($f) => ['POST', "$b/courses/{$f->course->id}/enrollments", ['user_ids' => [$f->student->id]]]],
-            'participants.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/enrollments"], fn ($f) => ['GET', "$b/courses/{$f->course->id}/enrollment-candidates"]],
+            'participants.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/enrollments"]],
             'participants.delete' => [fn ($f) => ['DELETE', "$b/enrollments/{$f->enrollment->id}"]],
 
             'my_classes.read' => [fn ($f) => ['GET', "$b/siswa/courses"], fn ($f) => ['GET', "$b/siswa/courses/{$f->ownCourse->id}"]],
@@ -734,6 +734,7 @@ class RbacEnforcementTest extends TestCase
             'payout' => $f->payout->id, 'role' => $f->customRole->id, 'level' => $f->level->id,
             'assignment' => $f->assignment->id, 'submission' => $f->submission->id,
             'discussion' => $f->discussion->id, 'reply' => $f->reply->id,
+            'learner' => $f->student->id,
             'certificate' => $f->reviewCertificate->id,
         ];
 

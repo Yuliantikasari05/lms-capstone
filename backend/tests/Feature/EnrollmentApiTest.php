@@ -363,9 +363,19 @@ class EnrollmentApiTest extends TestCase
             Permission::whereIn('slug', ['courses.view', 'courses.update', 'content.manage'])->pluck('id')
         );
         $mentor = $this->academic->mentor;
+        $student = $this->siswa();
 
-        $this->as($mentor)->getJson('/api/v1/courses/'.$this->academic->id.'/enrollments')->assertForbidden();
+        Enrollment::factory()->create(['course_id' => $this->academic->id, 'user_id' => $student->id]);
+        $this->as($mentor)->getJson('/api/v1/courses/'.$this->academic->id.'/enrollments')
+            ->assertOk()
+            ->assertJsonPath('data.0.user.id', $student->id);
         $this->as($mentor)->postJson('/api/v1/courses/'.$this->academic->id.'/enrollments', ['user_ids' => [$this->siswa()->id]])->assertForbidden();
+        $enrollment = Enrollment::query()->where('course_id', $this->academic->id)->firstOrFail();
+        $this->as($mentor)->deleteJson('/api/v1/enrollments/'.$enrollment->id)->assertForbidden();
+
+        $otherMentor = $this->userWithRole(Role::MENTOR);
+        $otherCourse = Course::factory()->active()->mentoredBy($otherMentor)->create();
+        $this->as($mentor)->getJson('/api/v1/courses/'.$otherCourse->id.'/enrollments')->assertForbidden();
     }
 
     public function test_guests_are_rejected(): void

@@ -10,6 +10,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Notifications\LearningNotification;
+use App\Services\StudentLearningService;
 use App\Support\Like;
 use App\Support\Notifications\NotificationRecipients;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +27,7 @@ class EnrollmentController extends Controller
     /** Daftar peserta sebuah kursus. Bawaan: hanya pendaftaran aktif (status=cancelled/all untuk riwayat). */
     public function index(Request $request, Course $course)
     {
-        Gate::authorize('manageEnrollments', $course);
+        Gate::authorize('viewEnrollments', $course);
 
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -50,6 +51,26 @@ class EnrollmentController extends Controller
             ->paginate($filters['per_page'] ?? 15);
 
         return EnrollmentResource::collection($enrollments);
+    }
+
+    /** Progres konten kurikulum untuk peserta aktif pada kursus yang boleh dilihat aktor. */
+    public function progress(Course $course, User $learner, StudentLearningService $learning): JsonResponse
+    {
+        Gate::authorize('viewEnrollments', $course);
+
+        abort_unless(
+            $course->enrollments()
+                ->where('user_id', $learner->id)
+                ->where('status', Enrollment::STATUS_ACTIVE)
+                ->exists(),
+            404,
+            'Peserta tidak terdaftar aktif pada kursus ini.',
+        );
+
+        return response()->json(['data' => [
+            'course_id' => $course->id,
+            ...$learning->curriculumProgress($learner, $course),
+        ]]);
     }
 
     /**

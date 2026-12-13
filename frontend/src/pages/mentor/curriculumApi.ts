@@ -7,6 +7,7 @@ import type {
 } from '../../features/courses/types'
 import { API_BASE_URL, api } from '../../lib/api'
 import type { Paginated } from '../../types'
+import { listDiscussionPage, type Discussion } from '../../features/discussions/api'
 import { courseAudience } from './courseData'
 import { sessionTypeForCourseType, type MentorSessionType } from './sessionData'
 
@@ -55,7 +56,7 @@ export interface CurriculumDiscussion {
   id: string
   title: string
   author: string
-  role: 'Mentor' | 'Siswa' | 'Karyawan'
+  role: string
   date: string
   message: string
   replyCount: number
@@ -74,6 +75,7 @@ export interface CurriculumClass {
   /** Sesi kursus, juga ditampilkan pada modul pertama agar susunan tampilan lama tetap sama. */
   sessions: CurriculumItem[]
   discussions: CurriculumDiscussion[]
+  discussionCount: number
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -86,6 +88,27 @@ function localDate(iso: string): string {
 function localTime(iso: string): string {
   const date = new Date(iso)
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function discussionDate(iso: string | null): string {
+  if (!iso) return 'Tanggal tidak tersedia'
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime())
+    ? 'Tanggal tidak tersedia'
+    : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function toCurriculumDiscussion(discussion: Discussion): CurriculumDiscussion {
+  return {
+    id: String(discussion.id),
+    title: discussion.title,
+    author: discussion.author?.name ?? 'Pengguna',
+    role: discussion.author?.role ?? 'Pengguna',
+    date: discussionDate(discussion.created_at),
+    message: discussion.body,
+    replyCount: discussion.replies_count ?? 0,
+    likes: discussion.likes_count,
+  }
 }
 
 function materialFormat(material: Material): string {
@@ -145,7 +168,13 @@ function toSessionItem(session: ClassSession): CurriculumItem {
   }
 }
 
-function toCurriculumClass(course: Course, modules: CourseModule[], sessions: ClassSession[]): CurriculumClass {
+function toCurriculumClass(
+  course: Course,
+  modules: CourseModule[],
+  sessions: ClassSession[],
+  discussions: Discussion[],
+  discussionCount: number,
+): CurriculumClass {
   const sessionItems = sessions.map(toSessionItem)
 
   return {
@@ -164,12 +193,22 @@ function toCurriculumClass(course: Course, modules: CourseModule[], sessions: Cl
       expanded: index === 0,
       items: [
         ...(module.materials ?? []).map(toMaterialItem),
+        ...(module.assignments ?? []).map((assignment): CurriculumItem => ({
+          id: `assignment-${assignment.id}`,
+          assignmentId: assignment.id,
+          title: assignment.title,
+          description: assignment.description ?? '',
+          type: assignment.kind === 'exam' ? 'ujian' : 'tugas',
+          status: 'published',
+          xpPoints: assignment.xp_points,
+          detail: assignment.kind_label,
+        })),
         ...(index === 0 ? sessionItems : []),
       ],
     })),
     sessions: sessionItems,
-    // Belum ada model diskusi di backend; tab Diskusi menampilkan keadaan kosong.
-    discussions: [],
+    discussions: discussions.map(toCurriculumDiscussion),
+    discussionCount,
   }
 }
 
@@ -178,12 +217,19 @@ export async function fetchCurriculum(): Promise<CurriculumClass[]> {
   const courses = (await api.get<Paginated<Course>>('/courses', { params: { per_page: 100 } })).data.data
 
   return Promise.all(courses.map(async (course) => {
-    const [modules, sessions] = await Promise.all([
+    const [modules, sessions, discussions] = await Promise.all([
       api.get<{ data: CourseModule[] }>(`/courses/${course.id}/modules`),
       api.get<{ data: ClassSession[] }>(`/courses/${course.id}/sessions`),
+      listDiscussionPage(course.id),
     ])
 
-    return toCurriculumClass(course, modules.data.data, sessions.data.data)
+    return toCurriculumClass(
+      course,
+      modules.data.data,
+      sessions.data.data,
+      discussions.discussions,
+      discussions.total,
+    )
   }))
 }
 
@@ -213,7 +259,7 @@ export function materialTypeFor(item: CurriculumItem): MaterialType {
     return 'document'
   }
 
-  if (item.materialFormat === 'Video' && item.externalUrl) return 'video'
+  if (item.materialFormat === 'Video') return 'video'
 
   return 'link'
 }

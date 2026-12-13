@@ -125,8 +125,12 @@ final class Catalog
             ], own: [self::MENTOR, self::LEMBAGA]),
             self::act('curriculum', 'assign_mentor', 'Penunjukan Mentor', 'Menetapkan atau mengganti Mentor kursus.', ['update' => ['courses.assign_mentor', $A]]),
             self::act('curriculum', 'participants', 'Peserta Kursus', 'Melihat, mendaftarkan, dan mencabut peserta kursus.', [
-                'create' => ['enrollments.manage', $A], 'read' => ['enrollments.manage', $A], 'delete' => ['enrollments.manage', $A],
-            ]),
+                'create' => ['enrollments.manage', $A],
+                'read' => ['courses.view', [self::ADMIN, self::MENTOR]],
+                'delete' => ['enrollments.manage', $A],
+            ], labels: [
+                self::MENTOR => ['Peserta Kursus yang Saya Ampu', 'Melihat peserta terdaftar pada kursus yang Anda ampu.'],
+            ], own: [self::MENTOR]),
             self::planned('curriculum', 'discussions', 'Kelola Diskusi dan Komentar', 'Menyetujui atau menghapus komentar dan diskusi pengguna.', [
                 self::ADMIN => ['create', 'read', 'update', 'delete'], self::MENTOR => ['create', 'read', 'update', 'delete'], self::LEMBAGA => ['create', 'read', 'update', 'delete'],
             ], $planned),

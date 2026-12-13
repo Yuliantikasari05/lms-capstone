@@ -57,6 +57,21 @@ export interface CourseModule {
   position: number
   materials?: Material[]
   materials_count?: number
+  assignments?: ModuleAssignment[]
+}
+
+export interface ModuleAssignment {
+  id: number
+  course_id: number
+  course_module_id: number
+  title: string
+  description: string | null
+  kind: 'task' | 'quiz' | 'exam'
+  kind_label: string
+  status: string
+  is_active: boolean
+  due_at: string | null
+  xp_points: number
 }
 
 export type SessionTimeStatus = 'upcoming' | 'ongoing' | 'finished'

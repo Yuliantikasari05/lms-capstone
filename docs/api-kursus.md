@@ -16,7 +16,8 @@ Dua lapis, sesuai docs: **permission** (izin umum role) dan **kepemilikan** (Cou
 | Hapus kursus | `courses.delete` | ya | tidak | - |
 | Tetapkan/ganti Mentor | `courses.assign_mentor` | ya | tidak | - |
 | Modul, materi, sesi | `content.manage` | ya | hanya miliknya | hanya miliknya |
-| Peserta | `enrollments.manage` | ya | tidak | - |
+| Lihat peserta | `courses.view` | semua kursus | hanya kursus yang diampu | - |
+| Tambah/cabut peserta | `enrollments.manage` | ya | tidak | - |
 
 Mentor sudah memegang izin bawaannya (`courses.view`, `courses.create`, `courses.update`, `content.manage`), sehingga halaman Kursus Saya dapat memakai endpoint ini; kepemilikan tetap membatasi ke kursus yang diampu. Izin Lembaga baru diberikan saat tahap 4 dikerjakan.
 
@@ -51,7 +52,7 @@ Setiap kursus di response memuat `abilities` (`update`, `delete`, `assign_mentor
 
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/courses/{id}/modules` | Modul beserta materinya, terurut |
+| GET | `/courses/{id}/modules` | Modul beserta materi dan tugas/asesmen yang telah ditambahkan, disetujui, serta aktif, terurut |
 | POST | `/courses/{id}/modules` | `title`, `description?` |
 | PATCH / DELETE | `/modules/{id}` | `title`, `description?` |
 | PUT | `/courses/{id}/modules/order` | `ids`: seluruh id modul kursus dalam urutan baru |
@@ -83,7 +84,7 @@ Aturan sesi:
 
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/courses/{id}/enrollments` | Filter: `q`, `status` (`active` bawaan, `cancelled`, `all`), `per_page` |
+| GET | `/courses/{id}/enrollments` | Admin dengan `courses.view`; Mentor dengan `courses.view` hanya untuk kursus yang diampu. Tambah/cabut peserta tetap memerlukan `enrollments.manage`. Filter: `q`, `status` (`active` bawaan, `cancelled`, `all`), `per_page` |
 | GET | `/courses/{id}/enrollment-candidates` | Akun yang boleh didaftarkan (role sesuai, aktif, belum terdaftar) |
 | POST | `/courses/{id}/enrollments` | `user_ids` (semua-atau-tidak-sama-sekali; kesalahan per indeks `user_ids.N`) |
 | DELETE | `/enrollments/{id}` | Mencabut (status `cancelled`) |
@@ -96,20 +97,24 @@ Aturan sesi:
 
 ### Forum diskusi kursus
 
-Satu forum per kursus, terbuka untuk semua yang boleh melihat isi kursus (peserta terdaftar, Mentor pengampu, Lembaga pemilik program, Admin). Penulis boleh mengubah/menghapus tulisannya sendiri; Mentor, Lembaga, dan Admin boleh menghapus semua diskusi/balasan (`CourseDiscussionPolicy`, sesuai aturan balasan diskusi 5 Nov 2026).
+Satu forum per kursus, terbuka untuk semua yang boleh melihat isi kursus (peserta terdaftar, Mentor pengampu, Lembaga pemilik program, Admin). Mentor hanya dapat mengubah/menghapus tulisannya sendiri; Mentor dapat menyukai dan membalas tulisan pengguna lain. Admin dan pengelola Lembaga tetap dapat memoderasi konten sesuai izin.
 
 | Metode | Path | Keterangan |
 |---|---|---|
-| GET | `/courses/{id}/discussions` | Daftar topik terbaru (`per_page` 20, maks 50) beserta `replies_count`, `views`, `is_own`, `can_update`, `can_delete` |
+| GET | `/courses/{id}/discussions` | Daftar topik terbaru (`per_page` 20, maks 50) beserta `replies_count`, `likes_count`, `is_liked`, `views`, `is_own`, `can_update`, `can_delete` |
 | POST | `/courses/{id}/discussions` | `title` (maks 150), `body` (maks 5000) |
-| GET | `/discussions/{id}` | Detail topik + seluruh balasan; menambah penghitung `views` |
-| PATCH | `/discussions/{id}` | `title`, `body` (penulis atau pengelola isi kursus) |
-| DELETE | `/discussions/{id}` | Ikut menghapus seluruh balasan |
-| POST | `/discussions/{id}/replies` | `body` |
-| PATCH | `/discussion-replies/{id}` | `body` (penulis atau pengelola isi kursus) |
-| DELETE | `/discussion-replies/{id}` | Penulis atau pengelola isi kursus |
+| GET | `/discussions/{id}` | Detail topik + seluruh balasan (termasuk `parent_reply_id`, `likes_count`, `is_liked`); menambah penghitung `views` |
+| PUT | `/discussions/{id}/like` | Menyukai topik (idempoten) |
+| DELETE | `/discussions/{id}/like` | Menghapus suka dari topik |
+| PATCH | `/discussions/{id}` | `title`, `body` (penulis; Admin/pengelola Lembaga dapat memoderasi) |
+| DELETE | `/discussions/{id}` | Menghapus topik dan seluruh balasannya (penulis; Admin/pengelola Lembaga dapat memoderasi) |
+| POST | `/discussions/{id}/replies` | `body`; `parent_reply_id` opsional untuk membalas langsung ke balasan dalam topik yang sama |
+| PUT | `/discussion-replies/{id}/like` | Menyukai balasan (idempoten) |
+| DELETE | `/discussion-replies/{id}/like` | Menghapus suka dari balasan |
+| PATCH | `/discussion-replies/{id}` | `body` (penulis; Admin/pengelola Lembaga dapat memoderasi) |
+| DELETE | `/discussion-replies/{id}` | Penulis; Admin/pengelola Lembaga dapat memoderasi; balasan turunannya ikut terhapus |
 
-Setiap balasan baru mengirim notifikasi kategori `discussion` kepada penulis topik (bukan kepada pembalas itu sendiri, dan tidak untuk akun nonaktif/dihapus). Tautannya menuju forum sesuai role penerima: `/siswa/materials/{course}`, `/mentor/courses/{course}`, `/lembaga/modules`, atau `/admin/courses`.
+Setiap balasan baru mengirim notifikasi kategori `discussion` kepada penulis topik atau penulis balasan induk (bukan kepada pembalas itu sendiri, dan tidak untuk akun nonaktif/dihapus). Tautannya menuju forum sesuai role penerima: `/siswa/materials/{course}`, `/mentor/courses/{course}`, `/lembaga/modules`, atau `/admin/courses`.
 
 ## Audit
 

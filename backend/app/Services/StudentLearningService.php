@@ -83,6 +83,66 @@ class StudentLearningService
         ];
     }
 
+    /**
+     * Progres seluruh konten kurikulum untuk tampilan Mentor.
+     * Materi selesai saat ditandai selesai; tugas/kuis/ujian selesai saat dikumpulkan.
+     *
+     * @return array{items_done:int,items_total:int,percent:int,modules:array<int,array{id:int,title:string,items_done:int,items_total:int,percent:int}>}
+     */
+    public function curriculumProgress(User $learner, Course $course): array
+    {
+        $modules = $course->modules()->with([
+            'materials',
+            'assignments' => fn ($query) => $query
+                ->where('status', Assignment::STATUS_APPROVED)
+                ->where('is_active', true),
+        ])->get();
+
+        $materialIds = $modules->flatMap(fn ($module) => $module->materials->pluck('id'));
+        $assignmentIds = $modules->flatMap(fn ($module) => $module->assignments->pluck('id'));
+        $completedMaterials = MaterialCompletion::query()
+            ->where('user_id', $learner->id)
+            ->whereIn('material_id', $materialIds)
+            ->pluck('material_id')
+            ->mapWithKeys(fn ($id) => [(int) $id => true])
+            ->all();
+        $submittedAssignments = AssignmentSubmission::query()
+            ->where('user_id', $learner->id)
+            ->whereIn('assignment_id', $assignmentIds)
+            ->pluck('assignment_id')
+            ->mapWithKeys(fn ($id) => [(int) $id => true])
+            ->all();
+
+        $moduleProgress = $modules->map(function ($module) use ($completedMaterials, $submittedAssignments) {
+            $materialsDone = $module->materials
+                ->filter(fn (Material $material) => isset($completedMaterials[$material->id]))
+                ->count();
+            $assignmentsDone = $module->assignments
+                ->filter(fn (Assignment $assignment) => isset($submittedAssignments[$assignment->id]))
+                ->count();
+            $itemsDone = $materialsDone + $assignmentsDone;
+            $itemsTotal = $module->materials->count() + $module->assignments->count();
+
+            return [
+                'id' => $module->id,
+                'title' => $module->title,
+                'items_done' => $itemsDone,
+                'items_total' => $itemsTotal,
+                'percent' => $itemsTotal === 0 ? 0 : (int) round($itemsDone / $itemsTotal * 100),
+            ];
+        })->values();
+
+        $itemsDone = $moduleProgress->sum('items_done');
+        $itemsTotal = $moduleProgress->sum('items_total');
+
+        return [
+            'items_done' => $itemsDone,
+            'items_total' => $itemsTotal,
+            'percent' => $itemsTotal === 0 ? 0 : (int) round($itemsDone / $itemsTotal * 100),
+            'modules' => $moduleProgress->all(),
+        ];
+    }
+
     /** @param Collection<int,int>|null $materialIds */
     public function completedMaterialIds(User $student, ?Collection $materialIds = null): array
     {

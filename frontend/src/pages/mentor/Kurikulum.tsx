@@ -10,6 +10,7 @@ import {
   GraduationCap,
   MessageSquare,
   Pencil,
+  Play,
   Plus,
   Search,
   Trash2,
@@ -23,9 +24,9 @@ import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { ErrorState, Spinner } from '../../components/ui/States'
-import { toApiError } from '../../lib/api'
+import { api, toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
-import { fetchAssignments } from './assignmentApi'
+import { attachAssignmentToModule, fetchAssignments, removeAssignmentFromModule } from './assignmentApi'
 import {
   createMaterial,
   createModule,
@@ -47,6 +48,7 @@ import {
 } from './curriculumApi'
 import { SessionScheduleFields } from './SessionScheduleFields'
 import type { SessionScheduleDetails } from './sessionData'
+import { googleDriveEmbedUrl, isDirectVideoUrl, videoEmbedUrl } from './materialPreview'
 
 type ItemSelection = CurriculumItemType
 type ItemWizardStep = 1 | 2 | 3
@@ -71,7 +73,7 @@ const ITEM_TYPES: { type: CurriculumItemType; label: string; icon: LucideIcon }[
 ]
 
 const ITEM_SELECTIONS: { value: ItemSelection; label: string; description: string }[] = [
-  { value: 'materi', label: 'Materi', description: 'Bagikan PDF atau slide PPT sebagai bahan belajar.' },
+  { value: 'materi', label: 'Materi', description: 'Bagikan PDF, slide, video, atau tautan belajar.' },
   { value: 'ujian', label: 'Ujian', description: 'Pilih ujian aktif dari menu Tugas.' },
   { value: 'tugas', label: 'Tugas', description: 'Pilih tugas atau kuis aktif dari menu Tugas.' },
   { value: 'sesi', label: 'Sesi bimbingan', description: 'Jadwalkan sesi bimbingan untuk modul.' },
@@ -188,18 +190,22 @@ export default function MentorKurikulum() {
 
     if (!next || !curriculumClass) return 'Item tidak dapat disimpan.'
 
-    if (next.type !== 'materi' && next.type !== 'sesi') {
-      return 'Tugas dan ujian belum tersedia dari server. Kelola lewat menu Tugas.'
-    }
-
     if (next.type === 'sesi' && !next.meetingLink) {
       return 'Link meeting wajib diisi untuk sesi bimbingan.'
     }
 
     try {
       // Tipe item tidak dapat diubah di tempat: hapus dulu bila pengguna mengganti jenisnya.
+      if (next.assignmentId && next.assignmentId !== oldItem?.assignmentId) {
+        await attachAssignmentToModule(next.assignmentId, dialog.moduleId, next.xpPoints)
+      } else if (next.assignmentId && oldItem?.xpPoints !== next.xpPoints) {
+        await attachAssignmentToModule(next.assignmentId, dialog.moduleId, next.xpPoints)
+      }
       if (oldItem?.materialId && next.type !== 'materi') await removeMaterial(oldItem.materialId)
       if (oldItem?.sessionId && next.type !== 'sesi') await removeSession(oldItem.sessionId)
+      if (oldItem?.assignmentId && oldItem.assignmentId !== next.assignmentId) {
+        await removeAssignmentFromModule(oldItem.assignmentId)
+      }
 
       if (next.type === 'materi') {
         const replaceMaterial = oldItem?.materialId
@@ -209,10 +215,12 @@ export default function MentorKurikulum() {
         if (replaceMaterial && oldItem.materialId) await removeMaterial(oldItem.materialId)
         if (oldItem?.materialId && !replaceMaterial) await updateMaterial(oldItem.materialId, next)
         else await createMaterial(dialog.moduleId, next)
-      } else if (oldItem?.sessionId) {
+      } else if (next.type === 'sesi' && oldItem?.sessionId) {
         await updateSession(oldItem.sessionId, next)
-      } else {
+      } else if (next.type === 'sesi') {
         await createSession(dialog.classId, next)
+      } else if (!next.assignmentId) {
+        return 'Pilih tugas atau asesmen yang akan ditambahkan ke modul.'
       }
     } catch (failure) {
       return toApiError(failure).message
@@ -220,7 +228,7 @@ export default function MentorKurikulum() {
 
     setNotice(dialog.itemId ? 'Item diperbarui.' : 'Item ditambahkan.')
     setExpandedClassId(dialog.classId)
-    setActiveTab(next.type === 'materi' ? 'materi' : 'sesi')
+    setActiveTab(next.type === 'materi' ? 'materi' : next.type === 'sesi' ? 'sesi' : 'modul')
     setItemDialog(null)
     curriculum.reload()
 
@@ -233,6 +241,7 @@ export default function MentorKurikulum() {
     try {
       if (item.materialId) await removeMaterial(item.materialId)
       else if (item.sessionId) await removeSession(item.sessionId)
+      else if (item.assignmentId) await removeAssignmentFromModule(item.assignmentId)
       setNotice(`Item "${item.title}" dihapus.`)
       curriculum.reload()
     } catch (failure) {
@@ -399,6 +408,7 @@ function CurriculumItemWizard({
         assignment.courseId === curriculum.id
         && assignment.active
         && assignment.approval === 'Tersedia'
+        && assignment.moduleId === null
         && (initialSelection === 'tugas' ? assignment.kind !== 'Ujian' : assignment.kind === 'Ujian'),
       )
   const initialDetailParts = existingItem?.detail.split(' · ') ?? []
@@ -436,11 +446,13 @@ function CurriculumItemWizard({
   const includesExam = selection === 'ujian'
   const includesTask = selection === 'tugas'
   const includesSession = selection === 'sesi'
+  const isVideoFormat = materialFormat === 'Video'
   const selectedAssignmentKinds = includesTask ? ['Tugas', 'Kuis'] : includesExam ? ['Ujian'] : []
   const availableAssignments = assignments.filter((assignment) =>
     assignment.courseId === curriculum.id
     && assignment.active
     && assignment.approval === 'Tersedia'
+    && (assignment.moduleId === null || assignment.id === existingItem?.assignmentId)
     && selectedAssignmentKinds.includes(assignment.kind),
   )
   const selectedAssignment = availableAssignments.find((assignment) => String(assignment.id) === assignmentId)
@@ -605,7 +617,21 @@ function CurriculumItemWizard({
             {includesMaterial && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field id="wizard-material-format" label="Format materi">
-                  <select id="wizard-material-format" className={inputClass()} value={materialFormat} onChange={(event) => setMaterialFormat(event.target.value)} required>
+                  <select
+                    id="wizard-material-format"
+                    className={inputClass()}
+                    value={materialFormat}
+                    onChange={(event) => {
+                      const nextFormat = event.target.value
+                      const isVideoFile = Boolean(attachment?.name.toLowerCase().match(/\.(mp4|webm)$/))
+                      if (attachment && (nextFormat === 'Video') !== isVideoFile) {
+                        setAttachment(undefined)
+                        setFileName('')
+                      }
+                      setMaterialFormat(nextFormat)
+                    }}
+                    required
+                  >
                     <option value="PDF">PDF</option>
                     <option value="PPT">PPT</option>
                     <option value="PPTX">PPTX</option>
@@ -614,9 +640,11 @@ function CurriculumItemWizard({
                     <option value="Tautan">Tautan</option>
                   </select>
                 </Field>
-                <Field id="wizard-material-duration" label="Estimasi durasi (menit)">
-                  <input id="wizard-material-duration" type="number" min="1" className={inputClass()} value={duration} onChange={(event) => setDuration(Number(event.target.value))} required />
-                </Field>
+                {isVideoFormat && (
+                  <Field id="wizard-material-duration" label="Estimasi durasi video (menit)">
+                    <input id="wizard-material-duration" type="number" min="1" className={inputClass()} value={duration} onChange={(event) => setDuration(Number(event.target.value))} required />
+                  </Field>
+                )}
               </div>
             )}
 
@@ -636,22 +664,28 @@ function CurriculumItemWizard({
                 <Field id="wizard-item-description" label="Deskripsi materi">
                   <textarea id="wizard-item-description" className={`${inputClass()} min-h-24 resize-y`} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="Tuliskan deskripsi materi di sini" />
                 </Field>
-                <Field id="wizard-material-file" label="Upload materi PDF atau slide PPT">
+                <Field id="wizard-material-file" label={isVideoFormat ? 'Upload video (MP4 atau WebM)' : 'Upload materi PDF atau slide'}>
                   <input
                     id="wizard-material-file"
                     type="file"
-                    accept=".pdf,.ppt,.pptx"
+                    accept={isVideoFormat ? '.mp4,.webm,video/mp4,video/webm' : '.pdf,.ppt,.pptx'}
                     className={`${inputClass()} file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs`}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => {
                       const file = event.target.files?.[0]
                       setAttachment(file)
                       setFileName(file?.name ?? '')
-                      if (file) setResourceUrl('')
+                      if (file) {
+                        setResourceUrl('')
+                        if (/\.(mp4|webm)$/i.test(file.name)) {
+                          setMaterialFormat('Video')
+                          setDuration((current) => current || 15)
+                        }
+                      }
                     }}
                   />
                 </Field>
                 {fileName && <p className="text-[10px] text-slate-500">File dipilih: {fileName}</p>}
-                <Field id="wizard-material-url" label="Link eksternal (Google Drive/Docs)">
+                <Field id="wizard-material-url" label={isVideoFormat ? 'Link video (YouTube atau Google Drive)' : 'Link eksternal (Google Drive/Docs)'} hint={isVideoFormat ? 'Pilih format Video untuk menambahkan tautan video.' : undefined}>
                   <input
                     id="wizard-material-url"
                     type="url"
@@ -664,7 +698,7 @@ function CurriculumItemWizard({
                         setFileName('')
                       }
                     }}
-                    placeholder="https://..."
+                    placeholder={isVideoFormat ? 'https://youtu.be/... atau https://drive.google.com/...' : 'https://drive.google.com/... atau https://docs.google.com/...'}
                   />
                 </Field>
               </>
@@ -687,7 +721,7 @@ function CurriculumItemWizard({
                 </select>
                 {availableAssignments.length === 0 && (
                   <p className="mt-1.5 text-[10px] leading-4 text-amber-700">
-                    Belum ada soal aktif untuk kursus ini. Aktifkan soal dari menu Tugas dan pastikan kursusnya sesuai.
+                    Belum ada tugas/ujian aktif yang belum ditambahkan ke modul. Aktifkan soal dari menu Tugas dan pastikan kursusnya sesuai.
                   </p>
                 )}
               </Field>
@@ -723,7 +757,7 @@ function CurriculumItemWizard({
               <ReviewItem
                 title={title}
                 type="Materi"
-                detail={`${materialFormat} · ${duration} menit`}
+                detail={isVideoFormat ? `${materialFormat} · ${duration} menit` : materialFormat}
                 resource={fileName || resourceUrl || 'File atau tautan belum dipilih'}
                 xp={canAwardXp ? materialXp : 0}
               />
@@ -873,7 +907,7 @@ function CurriculumClassCard({
                 {value === 'modul' && <span>({curriculumClass.modules.length})</span>}
                 {value === 'sesi' && <span>({sessionCount})</span>}
                 {value === 'materi' && <span>({materialCount})</span>}
-                {value === 'diskusi' && <span>({curriculumClass.discussions.length})</span>}
+                {value === 'diskusi' && <span>({curriculumClass.discussionCount})</span>}
               </button>
             ))}
           </nav>
@@ -1072,6 +1106,49 @@ function AggregateItems({
 function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClose: () => void }) {
   const previewUrl = item.fileUrl || item.externalUrl || ''
   const isPdf = (item.materialFormat ?? '').toLowerCase().includes('pdf')
+  const isVideo = item.materialType === 'video' || item.materialFormat === 'Video'
+  const externalVideoEmbed = item.externalUrl ? videoEmbedUrl(item.externalUrl) : null
+  const driveEmbed = item.externalUrl ? googleDriveEmbedUrl(item.externalUrl) : null
+  const [videoFileUrl, setVideoFileUrl] = useState<string | null>(null)
+  const [videoPreviewLoading, setVideoPreviewLoading] = useState(false)
+  const [videoPreviewError, setVideoPreviewError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    let objectUrl: string | null = null
+
+    setVideoFileUrl(null)
+    setVideoPreviewError(null)
+
+    if (!isVideo || !item.fileUrl || !item.materialId) {
+      setVideoPreviewLoading(false)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setVideoPreviewLoading(true)
+    api.get<Blob>(`/materials/${item.materialId}/file`, { responseType: 'blob' })
+      .then(({ data }) => {
+        objectUrl = URL.createObjectURL(data)
+        if (cancelled) {
+          URL.revokeObjectURL(objectUrl)
+          return
+        }
+        setVideoFileUrl(objectUrl)
+      })
+      .catch((failure: unknown) => {
+        if (!cancelled) setVideoPreviewError(toApiError(failure).message)
+      })
+      .finally(() => {
+        if (!cancelled) setVideoPreviewLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [isVideo, item.fileUrl, item.materialId])
 
   return (
     <Modal
@@ -1086,17 +1163,37 @@ function MaterialPreviewDialog({ item, onClose }: { item: CurriculumItem; onClos
         <p className="text-xs text-slate-500">{item.materialFormat ?? item.detail}{item.resource ? ` · ${item.resource}` : ''}</p>
         {previewUrl && isPdf ? (
           <iframe title={`Pratinjau ${item.title}`} src={previewUrl} className="h-[65vh] w-full rounded-lg border border-slate-200" />
+        ) : isVideo && videoPreviewLoading ? (
+          <div role="status" className="flex aspect-video items-center justify-center rounded-lg bg-slate-950 text-sm text-white/80">Memuat pratinjau video…</div>
+        ) : isVideo && videoPreviewError ? (
+          <div role="alert" className="rounded-lg bg-rose-50 p-4 text-xs text-rose-700">Video gagal dimuat: {videoPreviewError}</div>
+        ) : isVideo && videoFileUrl ? (
+          <video controls playsInline src={videoFileUrl} className="aspect-video w-full rounded-lg bg-black" />
+        ) : isVideo && externalVideoEmbed ? (
+          <iframe
+            title={`Pratinjau ${item.title}`}
+            src={externalVideoEmbed}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            className="aspect-video w-full rounded-lg bg-black"
+          />
+        ) : isVideo && driveEmbed ? (
+          <iframe title={`Pratinjau ${item.title}`} src={driveEmbed} allow="autoplay; fullscreen" allowFullScreen className="aspect-video w-full rounded-lg bg-black" />
+        ) : isVideo && item.externalUrl && isDirectVideoUrl(item.externalUrl) ? (
+          <video controls playsInline src={item.externalUrl} className="aspect-video w-full rounded-lg bg-black" />
+        ) : driveEmbed ? (
+          <iframe title={`Pratinjau ${item.title}`} src={driveEmbed} className="h-[65vh] w-full rounded-lg border border-slate-200" />
         ) : previewUrl ? (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-5 text-center">
-            <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden />
-            <p className="mt-2 text-xs text-slate-600">Buka atau unduh file slide untuk melihat isinya.</p>
+            {isVideo ? <Video className="mx-auto h-8 w-8 text-brand-600" aria-hidden /> : <FileText className="mx-auto h-8 w-8 text-brand-600" aria-hidden />}
+            <p className="mt-2 text-xs text-slate-600">{isVideo ? 'Video ini tidak dapat disematkan. Buka tautannya untuk menonton.' : 'Buka atau unduh file untuk melihat isinya.'}</p>
             <a
               href={previewUrl}
               target="_blank"
               rel="noreferrer"
               className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"
             >
-              <Eye className="h-4 w-4" aria-hidden />Buka file
+              <Play className="h-4 w-4" aria-hidden />{isVideo ? 'Buka video' : 'Buka materi'}
             </a>
           </div>
         ) : (

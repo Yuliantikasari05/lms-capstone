@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Satu topik diskusi pada forum kursus. */
@@ -25,6 +26,11 @@ class CourseDiscussion extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(CourseDiscussionReply::class)->orderBy('id');
+    }
+
+    public function likes(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'course_discussion_likes')->withTimestamps();
     }
 
     public function auditLabel(): string

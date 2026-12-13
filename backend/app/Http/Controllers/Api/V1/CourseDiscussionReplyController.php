@@ -13,24 +13,27 @@ use App\Notifications\LearningNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
-/** Balasan diskusi kursus. Semua peserta boleh membalas; penulis/pengelola kursus boleh mengubah atau menghapus. */
+/** Balasan diskusi kursus. Semua pembaca boleh membalas; Mentor hanya mengelola balasannya sendiri. */
 class CourseDiscussionReplyController extends Controller
 {
     public function store(Request $request, CourseDiscussion $discussion): JsonResponse
     {
         Gate::authorize('viewContent', $discussion->course);
 
-        $data = $this->validated($request);
+        $data = $this->validated($request, $discussion);
 
-        $reply = new CourseDiscussionReply($data);
+        $reply = new CourseDiscussionReply(['body' => $data['body']]);
         $reply->course_discussion_id = $discussion->id;
         $reply->user_id = $request->user()->id;
+        $reply->parent_reply_id = $data['parent_reply_id'] ?? null;
         $reply->save();
 
-        $this->notifyDiscussionAuthor($discussion, $request->user());
+        $parentReply = $reply->parent_reply_id === null ? null : $discussion->replies()->findOrFail($reply->parent_reply_id);
+        $this->notifyReplyRecipient($discussion, $request->user(), $parentReply);
 
-        return (new CourseDiscussionReplyResource($reply->load('author.roles')))
+        return (new CourseDiscussionReplyResource($this->withUserMetrics($reply->load('author.roles'), $request->user())))
             ->additional(['message' => 'Balasan berhasil dikirim.'])
             ->response()
             ->setStatusCode(201);
@@ -42,7 +45,7 @@ class CourseDiscussionReplyController extends Controller
 
         $reply->fill($this->validated($request))->save();
 
-        return new CourseDiscussionReplyResource($reply->load('author.roles'));
+        return new CourseDiscussionReplyResource($this->withUserMetrics($reply->load('author.roles'), $request->user()));
     }
 
     public function destroy(CourseDiscussionReply $reply): JsonResponse
@@ -54,14 +57,36 @@ class CourseDiscussionReplyController extends Controller
         return response()->json(['message' => 'Balasan berhasil dihapus.']);
     }
 
-    /**
-     * Beri tahu penulis topik bahwa ada balasan baru (notifikasi dalam aplikasi).
-     * Balasan pada tulisan sendiri dan penulis yang sudah nonaktif/dihapus tidak dikirimi.
-     */
-    private function notifyDiscussionAuthor(CourseDiscussion $discussion, User $actor): void
+    public function like(Request $request, CourseDiscussionReply $reply): CourseDiscussionReplyResource
     {
-        $discussion->loadMissing('author');
-        $author = $discussion->author;
+        Gate::authorize('viewContent', $reply->discussion->course);
+        $reply->likes()->syncWithoutDetaching([$request->user()->id]);
+
+        return new CourseDiscussionReplyResource($this->withUserMetrics($reply->load('author.roles'), $request->user()));
+    }
+
+    public function unlike(Request $request, CourseDiscussionReply $reply): CourseDiscussionReplyResource
+    {
+        Gate::authorize('viewContent', $reply->discussion->course);
+        $reply->likes()->detach($request->user()->id);
+
+        return new CourseDiscussionReplyResource($this->withUserMetrics($reply->load('author.roles'), $request->user()));
+    }
+
+    /** Beri tahu penulis topik atau balasan induk tentang balasan baru. */
+    private function notifyReplyRecipient(
+        CourseDiscussion $discussion,
+        User $actor,
+        ?CourseDiscussionReply $parentReply,
+    ): void
+    {
+        if ($parentReply !== null) {
+            $parentReply->loadMissing('author');
+            $author = $parentReply->author;
+        } else {
+            $discussion->loadMissing('author');
+            $author = $discussion->author;
+        }
 
         if ($author === null || $author->is($actor) || $author->trashed() || ! $author->isActive()) {
             return;
@@ -72,8 +97,10 @@ class CourseDiscussionReplyController extends Controller
 
         $author->notify(new LearningNotification(
             LearningNotification::CATEGORY_DISCUSSION,
-            'Balasan baru: '.$discussion->title,
-            $actor->name.' membalas diskusi Anda di '.$course->title.'.',
+            $parentReply === null ? 'Balasan baru: '.$discussion->title : 'Balasan untuk pesan Anda: '.$discussion->title,
+            $parentReply === null
+                ? $actor->name.' membalas diskusi Anda di '.$course->title.'.'
+                : $actor->name.' membalas pesan Anda di '.$course->title.'.',
             $actor->name,
             $actor->roles->first()?->name ?? 'Peserta',
             'Lihat diskusi',
@@ -103,14 +130,33 @@ class CourseDiscussionReplyController extends Controller
         return '/admin/courses/'.$course->id;
     }
 
-    /** @return array{body: string} */
-    private function validated(Request $request): array
+    private function withUserMetrics(CourseDiscussionReply $reply, User $user): CourseDiscussionReply
     {
-        return $request->validate([
+        $reply->loadCount('likes');
+        $reply->setAttribute('is_liked', $reply->likes()->where('users.id', $user->id)->exists());
+
+        return $reply;
+    }
+
+    /** @return array{body: string, parent_reply_id?: int|null} */
+    private function validated(Request $request, ?CourseDiscussion $discussion = null): array
+    {
+        $rules = [
             'body' => ['required', 'string', 'max:5000'],
-        ], [
+        ];
+        if ($discussion !== null) {
+            $rules['parent_reply_id'] = [
+                'nullable',
+                'integer',
+                Rule::exists('course_discussion_replies', 'id')
+                    ->where('course_discussion_id', $discussion->id),
+            ];
+        }
+
+        return $request->validate($rules, [
             'body.required' => 'Isi balasan wajib diisi.',
             'body.max' => 'Isi balasan maksimal 5000 karakter.',
+            'parent_reply_id.exists' => 'Balasan induk tidak ditemukan pada diskusi ini.',
         ]);
     }
 }

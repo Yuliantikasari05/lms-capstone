@@ -42,7 +42,7 @@ class Assignment extends Model
     ];
 
     protected $fillable = [
-        'course_id', 'title', 'description', 'kind', 'starts_at', 'due_at', 'max_score',
+        'course_id', 'course_module_id', 'title', 'description', 'kind', 'starts_at', 'due_at', 'max_score',
         'allow_late', 'late_penalty', 'xp_points', 'status', 'review_note', 'is_active',
     ];
 
@@ -63,6 +63,11 @@ class Assignment extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class)->withTrashed();
+    }
+
+    public function courseModule(): BelongsTo
+    {
+        return $this->belongsTo(CourseModule::class, 'course_module_id');
     }
 
     public function creator(): BelongsTo

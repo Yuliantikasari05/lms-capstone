@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Forum diskusi per kursus (laporan capstone: diskusi kursus, semua peserta boleh membalas,
- * penulis boleh mengubah/menghapus miliknya sendiri, Mentor dan Admin boleh menghapus semua balasan).
+ * Forum diskusi per kursus: peserta boleh membalas, penulis mengelola kontennya sendiri,
+ * dan Admin memiliki hak moderasi.
  * Diskusi menempel pada kursus, bukan modul, agar satu forum berlaku untuk seluruh kelas.
  */
 return new class extends Migration
