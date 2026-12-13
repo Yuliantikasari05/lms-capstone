@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Student\SessionJoinController;
 use App\Http\Controllers\Api\V1\Student\StudentAssignmentController;
 use App\Http\Controllers\Api\V1\Student\StudentCourseController;
 use App\Http\Controllers\Api\V1\Student\StudentLeaderboardController;
+use App\Http\Controllers\Api\V1\Student\StudentProgramController;
 use App\Http\Controllers\Api\V1\Student\StudentReportController;
 use App\Http\Controllers\Api\V1\Student\StudentScheduleController;
 use App\Http\Controllers\Api\V1\Student\StudentSummaryController;
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('siswa/summary', StudentSummaryController::class)->middleware('permission:learning.view');
 Route::get('siswa/courses', [StudentCourseController::class, 'index'])->middleware('permission:learning.view');
 Route::get('siswa/courses/{course}', [StudentCourseController::class, 'show'])->middleware('permission:learning.view');
+
+// Katalog program Lembaga Bimbingan (tambahan berbayar) beserta status pembelian.
+Route::get('siswa/programs', [StudentProgramController::class, 'index'])->middleware('permission:learning.view');
 
 // Progres materi dan waktu belajar (sinyal 1 menit).
 Route::post('siswa/materials/{material}/complete', [MaterialProgressController::class, 'complete'])->middleware('permission:learning.progress');

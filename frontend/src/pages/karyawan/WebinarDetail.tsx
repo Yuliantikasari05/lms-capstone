@@ -6,7 +6,8 @@ import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
 import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
-import { enrollKaryawanCourse, fetchKaryawanCourse, requestKaryawanCertificate } from './api'
+import { buyCourse } from '../../features/payments/checkout'
+import { fetchKaryawanCourse, requestKaryawanCertificate } from './api'
 import { AskQuestionButton, BackLink, CourseHero, MaterialRow, ModuleRow, ModuleStats } from './detailParts'
 import { toWebinarDetail } from './webinarData'
 
@@ -59,9 +60,18 @@ export default function KaryawanWebinarDetail() {
     setBusy(true)
     setNotice(null)
     try {
-      await enrollKaryawanCourse(detail.id)
-      setNotice({ tone: 'success', text: 'Pembayaran simulasi berhasil. Materi dan sesi sudah terbuka.' })
-      course.reload()
+      const outcome = await buyCourse(detail.id)
+      if (outcome === 'paid') {
+        setNotice({ tone: 'success', text: 'Pembayaran berhasil. Materi dan sesi webinar sudah terbuka.' })
+        course.reload()
+      } else if (outcome === 'pending') {
+        setNotice({ tone: 'success', text: 'Pembayaran belum diselesaikan. Statusnya dapat dilihat di halaman Pembayaran.' })
+        course.reload()
+      } else if (outcome === 'closed') {
+        setNotice({ tone: 'error', text: 'Jendela pembayaran ditutup sebelum pembayaran selesai.' })
+      } else {
+        setNotice({ tone: 'error', text: 'Pembayaran gagal. Silakan coba lagi.' })
+      }
     } catch (error) {
       setNotice({ tone: 'error', text: toApiError(error).message })
     } finally {

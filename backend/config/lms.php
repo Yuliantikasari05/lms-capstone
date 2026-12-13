@@ -20,6 +20,21 @@ return [
         'issuer_title' => env('LMS_CERTIFICATE_ISSUER_TITLE', 'LMS Maxy Academy'),
     ],
 
+    // Payment gateway Midtrans (Snap). Kunci sandbox/produksi hanya dari .env, jangan pernah ditulis di kode.
+    // Sejak 28 Okt 2026 Midtrans memisahkan dua kunci:
+    //  - server_key     : dibuat lewat "Generate server key" (hanya tampil sekali), dipakai memanggil API Snap.
+    //  - signature_key  : "Signature Secret Key", dipakai memverifikasi signature_key pada notifikasi.
+    // Tanpa server_key, pembayaran berjalan dalam mode simulasi HANYA di local/testing.
+    'midtrans' => [
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'signature_key' => env('MIDTRANS_SIGNATURE_KEY'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'is_production' => filter_var(env('MIDTRANS_IS_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN),
+        // Opsional: berkas CA untuk verifikasi TLS. Diperlukan bila PHP tidak punya curl.cainfo
+        // (umum pada instalasi Windows/XAMPP). Path relatif dihitung dari folder backend.
+        'ca_bundle' => env('MIDTRANS_CA_BUNDLE'),
+    ],
+
     // File materi kursus. Disk privat (bukan URL publik); unduhan lewat endpoint berizin.
     'uploads' => [
         'disk' => env('LMS_UPLOAD_DISK', 'local'),

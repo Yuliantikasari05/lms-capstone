@@ -101,7 +101,7 @@ export default function KaryawanSertifikat() {
                       {busy === certificate.id && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                       Ajukan Ulang
                     </button>
-                    {!certificate.canResubmit && <p className="mt-2 text-xs text-slate-500">Syarat nilai dan kehadiran belum terpenuhi</p>}
+                    {!certificate.canResubmit && <p className="mt-2 text-xs text-slate-500">Syarat sertifikat belum terpenuhi</p>}
                   </>
                 )}
                 {approved && (

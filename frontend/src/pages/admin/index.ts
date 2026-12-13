@@ -7,6 +7,7 @@ import AdminLembagaBimbingan from './LembagaBimbingan'
 import AdminManajemenKupon from './ManajemenKupon'
 import AdminNotifikasi from './Notifikasi'
 import CoursesPage from './CoursesPage'
+import AdminPembayaran from './Pembayaran'
 import AdminPengaturan from './Pengaturan'
 import AdminSertifikat from './Sertifikat'
 import UsersPage from './UsersPage'
@@ -17,6 +18,7 @@ export const adminPages: Record<string, ComponentType> = {
   users: UsersPage,
   courses: CoursesPage,
   certificates: AdminSertifikat,
+  payments: AdminPembayaran,
   coupons: AdminManajemenKupon,
   gamification: AdminGamifikasi,
   institutions: AdminLembagaBimbingan,

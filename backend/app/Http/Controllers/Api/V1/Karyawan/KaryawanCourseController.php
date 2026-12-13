@@ -10,19 +10,16 @@ use App\Models\Enrollment;
 use App\Models\Material;
 use App\Models\Role;
 use App\Models\User;
-use App\Notifications\LearningNotification;
 use App\Services\StudentLearningService;
 use App\Support\Certificates\CertificateEligibility;
-use App\Support\Notifications\NotificationRecipients;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 /**
- * Katalog, pelatihan/webinar yang diikuti, dan pembelian (simulasi) untuk Karyawan.
+ * Katalog dan pelatihan/webinar yang diikuti Karyawan. Pembelian berbayar ditangani modul
+ * `payments` (Midtrans) agar tidak ada jalur akses gratis di luar pembayaran.
  *
  * Batas data: hanya kursus berjenis pelatihan/webinar. Karyawan hanya melihat isi kursus yang
  * dibelinya sendiri; katalog hanya berisi kursus aktif. Admin dan role lain ditolak middleware izin
@@ -151,53 +148,6 @@ class KaryawanCourseController extends Controller
         ]]);
     }
 
-    /**
-     * Pembelian (simulasi). Belum ada payment gateway: setelah menyetujui, pendaftaran langsung aktif
-     * dan materi terbuka, sesuai aturan "Karyawan memilih dan membayar sendiri" (4 Nov 2026).
-     */
-    public function enroll(Request $request, Course $course): JsonResponse
-    {
-        $user = $this->participant($request);
-        $this->assertKaryawanCourse($course);
-
-        if ($course->status !== Course::STATUS_ACTIVE) {
-            throw ValidationException::withMessages(['course' => ['Pelatihan ini belum aktif.']]);
-        }
-
-        $existing = Enrollment::query()->where('course_id', $course->id)->where('user_id', $user->id)->first();
-        if ($existing?->status === Enrollment::STATUS_ACTIVE) {
-            throw ValidationException::withMessages(['course' => ['Anda sudah terdaftar pada pelatihan ini.']]);
-        }
-
-        $enrollment = DB::transaction(function () use ($course, $user, $existing) {
-            $enrollment = $existing ?? new Enrollment;
-            $enrollment->course_id = $course->id;
-            $enrollment->user_id = $user->id;
-            $enrollment->status = Enrollment::STATUS_ACTIVE;
-            $enrollment->source = Enrollment::SOURCE_PURCHASE;
-            $enrollment->enrolled_by = $user->id;
-            $enrollment->enrolled_at = now();
-            $enrollment->cancelled_at = null;
-            $enrollment->save();
-
-            return $enrollment;
-        });
-
-        $this->notifyMentor($course, $user);
-
-        return response()->json([
-            'data' => [
-                'enrollment_id' => $enrollment->id,
-                'course_id' => $course->id,
-                'status' => $enrollment->status,
-                'paid_amount' => $course->effectivePrice(),
-            ],
-            'message' => $course->isFree()
-                ? 'Pendaftaran berhasil. Materi sudah terbuka.'
-                : 'Pembayaran simulasi berhasil. Materi sudah terbuka.',
-        ], 201);
-    }
-
     // ------------------------------------------------------------------ pembantu
 
     private function participant(Request $request): User
@@ -276,23 +226,5 @@ class KaryawanCourseController extends Controller
             ],
             'published_at' => $course->created_at?->toDateString(),
         ];
-    }
-
-    private function notifyMentor(Course $course, User $participant): void
-    {
-        $mentor = NotificationRecipients::courseMentor($course, 'courses.view', $participant);
-        if ($mentor === null) {
-            return;
-        }
-
-        $mentor->notify(new LearningNotification(
-            LearningNotification::CATEGORY_ROSTER,
-            'Peserta baru di '.$course->title,
-            $participant->name.' membeli dan mengikuti pelatihan yang Anda ampu. Periksa daftar peserta untuk menyapa mereka.',
-            $participant->name,
-            'Karyawan',
-            'Lihat peserta',
-            '/mentor/courses/'.$course->id,
-        ));
     }
 }

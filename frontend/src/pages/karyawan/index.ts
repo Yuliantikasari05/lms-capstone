@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { ExtraRoute } from '../../config/navigation'
 import ProfilePage from '../shared/ProfilePage'
 import KaryawanDashboard from './Dashboard'
+import KaryawanKatalog from './Katalog'
 import KaryawanLaporan from './Laporan'
 import KaryawanNotifikasi from './Notifikasi'
 import KaryawanPelatihan from './Pelatihan'
@@ -17,6 +18,7 @@ export const karyawanPages: Record<string, ComponentType> = {
   overview: KaryawanDashboard,
   trainings: KaryawanPelatihan,
   webinars: KaryawanWebinar,
+  catalog: KaryawanKatalog,
   certificates: KaryawanSertifikat,
   reports: KaryawanLaporan,
   payments: KaryawanPembayaran,

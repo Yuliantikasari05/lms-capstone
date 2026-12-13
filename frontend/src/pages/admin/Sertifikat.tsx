@@ -258,6 +258,10 @@ export default function AdminSertifikat() {
                 label="Materi selesai"
                 value={`${reviewing.eligibility?.materials.done ?? 0}/${reviewing.eligibility?.materials.total ?? 0}`}
               />
+              <Detail
+                label="Sesi selesai"
+                value={`${reviewing.eligibility?.sessions.finished ?? 0}/${reviewing.eligibility?.sessions.total ?? 0}`}
+              />
               <Detail label="Dinilai" value={`${reviewing.eligibility?.score.graded ?? 0}/${reviewing.eligibility?.score.total ?? 0} evaluasi`} />
             </dl>
 

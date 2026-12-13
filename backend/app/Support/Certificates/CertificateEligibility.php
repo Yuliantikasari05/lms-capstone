@@ -13,12 +13,16 @@ use App\Services\StudentLearningService;
 
 /**
  * Syarat sertifikat Karyawan (blueprint bagian C langkah 5):
+ *   0. seluruh materi pelatihan sudah diselesaikan (bukti peserta benar-benar mengikuti pelatihan);
  *   1. seluruh tugas/evaluasi sudah dikumpulkan dan dinilai, dengan rata-rata nilai >= batas minimum;
- *   2. persentase kehadiran sesi yang sudah selesai >= batas minimum.
+ *   2. seluruh sesi pelatihan sudah selesai (tidak ada sesi yang masih berlangsung/terjadwal), lalu
+ *      persentase kehadiran sesi yang sudah selesai >= batas minimum.
  *
  * Batas minimum diatur di config/lms.php (LMS_CERTIFICATE_MIN_SCORE, LMS_CERTIFICATE_MIN_ATTENDANCE).
- * Bila kursus belum punya evaluasi atau sesi lampau, syarat terkait dianggap terpenuhi karena tidak
- * ada yang bisa dipenuhi/dilanggar; hasilnya tetap ditampilkan sebagai null agar transparan.
+ * Bila kursus belum punya evaluasi, syarat nilai dianggap terpenuhi karena tidak ada yang bisa
+ * dilanggar; hasilnya tetap ditampilkan sebagai null agar transparan. Sebaliknya, selama masih ada
+ * sesi yang belum selesai, syarat kehadiran selalu terkunci supaya sertifikat tidak bisa diajukan
+ * sebelum webinar/pelatihan benar-benar berlangsung.
  *
  * Nilai dinormalisasi ke skala 0-100 (score / max_score * 100) agar tugas berbobot berbeda adil.
  */
@@ -66,11 +70,13 @@ final class CertificateEligibility
         $scoreMet = $assignments->isEmpty()
             || ($allSubmitted && $allGraded && $average !== null && $average >= $minScore);
 
-        $elapsed = ClassSession::query()
+        $sessions = ClassSession::query()
             ->where('course_id', $course->id)
             ->where('status', '!=', ClassSession::STATUS_CANCELLED)
-            ->where('ends_at', '<', now())
             ->get();
+
+        $elapsed = $sessions->filter(fn (ClassSession $session) => $session->ends_at !== null && $session->ends_at->isPast());
+        $unfinished = $sessions->reject(fn (ClassSession $session) => $elapsed->contains('id', $session->id));
 
         $attended = SessionAttendance::query()
             ->where('user_id', $user->id)
@@ -78,23 +84,42 @@ final class CertificateEligibility
             ->count();
 
         $attendancePercent = $elapsed->isEmpty() ? null : (int) round($attended / $elapsed->count() * 100);
-        $attendanceMet = $elapsed->isEmpty() || ($attendancePercent !== null && $attendancePercent >= $minAttendance);
+
+        // Webinar adalah acara terjadwal: tanpa satu pun sesi berarti acara belum pernah dilaksanakan,
+        // jadi sertifikat tidak boleh terbit walau materi dan evaluasi sudah selesai.
+        $webinarNotHeld = $course->type === Course::TYPE_WEBINAR && $sessions->isEmpty();
+        $sessionsCompleted = $unfinished->isEmpty() && ! $webinarNotHeld;
+        $attendanceMet = $sessionsCompleted
+            && (($elapsed->isEmpty()) || ($attendancePercent !== null && $attendancePercent >= $minAttendance));
 
         $progress = $this->learning->progress($user, $course);
+        $materialsMet = $progress['total'] === 0 || $progress['done'] >= $progress['total'];
 
         // Kursus tanpa evaluasi dianggap memenuhi syarat nilai, jadi cabang ini hanya untuk
         // evaluasi yang belum lengkap/dinilai atau rata-ratanya masih di bawah batas.
         $reasons = [];
-        if (! $scoreMet) {
-            $reasons[] = "Selesaikan dan dapatkan nilai semua evaluasi (rata-rata minimal {$minScore}, saat ini "
-                .($average === null ? 'belum ada nilai' : $average).').';
+        if (! $materialsMet) {
+            $reasons[] = "Selesaikan seluruh materi ({$progress['done']} dari {$progress['total']} selesai).";
         }
-        if (! $attendanceMet) {
+        if (! $scoreMet) {
+            $reasons[] = match (true) {
+                ! $allSubmitted => "Kumpulkan seluruh evaluasi ({$submissions->count()} dari {$assignments->count()} terkumpul).",
+                ! $allGraded => 'Masih ada evaluasi yang belum dinilai Mentor.',
+                default => "Naikkan rata-rata nilai evaluasi menjadi minimal {$minScore} (saat ini "
+                    .($average === null ? 'belum ada nilai' : $average).').',
+            };
+        }
+        if ($webinarNotHeld) {
+            $reasons[] = 'Sertifikat dapat diajukan setelah webinar dilaksanakan. Belum ada sesi webinar yang dijadwalkan.';
+        } elseif (! $sessionsCompleted) {
+            $reasons[] = 'Sertifikat dapat diajukan setelah seluruh sesi selesai. Masih ada '
+                .$unfinished->count().' sesi yang belum berlangsung dari total '.$sessions->count().' sesi.';
+        } elseif (! $attendanceMet) {
             $reasons[] = "Kehadiran minimal {$minAttendance}% (saat ini {$attendancePercent}%).";
         }
 
         return [
-            'eligible' => $scoreMet && $attendanceMet,
+            'eligible' => $materialsMet && $scoreMet && $attendanceMet && $sessionsCompleted,
             'reasons' => $reasons,
             'score' => [
                 'average' => $average,
@@ -110,10 +135,17 @@ final class CertificateEligibility
                 'attended' => $attended,
                 'total' => $elapsed->count(),
             ],
+            'sessions' => [
+                'met' => $sessionsCompleted,
+                'total' => $sessions->count(),
+                'finished' => $elapsed->count(),
+                'pending' => $unfinished->count(),
+            ],
             'materials' => [
                 'percent' => $progress['percent'],
                 'done' => $progress['done'],
                 'total' => $progress['total'],
+                'met' => $materialsMet,
             ],
         ];
     }

@@ -7,7 +7,7 @@ dan memastikan data yang dikembalikan hanya milik akun yang login.
 | Kebutuhan | Izin |
 | --- | --- |
 | Melihat katalog, detail, ringkasan | `karyawan.learning.view` |
-| Membeli pelatihan/webinar | `karyawan.enroll` |
+| Membeli pelatihan/webinar | `payments.checkout`, `payments.self` (modul pembayaran) |
 | Menandai materi selesai, mencatat waktu belajar | `karyawan.learning.progress` |
 | Mencatat kehadiran sesi | `karyawan.sessions.join` |
 | Tugas & evaluasi | `karyawan.assignments.submit` |
@@ -21,12 +21,12 @@ dan memastikan data yang dikembalikan hanya milik akun yang login.
 GET  /api/v1/karyawan/catalog?type=training|webinar
 GET  /api/v1/karyawan/courses
 GET  /api/v1/karyawan/courses/{course}
-POST /api/v1/karyawan/courses/{course}/enroll
 ```
 
 - Katalog hanya berisi kursus jenis `training` dan `webinar` yang aktif.
-- `enroll` membuat enrollment sumber `purchase` setelah pembayaran simulasi; tidak ada payment
-  gateway. Pembelian kedua pada kursus yang sama ditolak.
+- Pembelian memakai modul pembayaran (`POST /api/v1/payments/courses/{course}`, Midtrans Snap); tidak
+  ada endpoint yang membuka materi tanpa pembayaran. Enrollment sumber `purchase` dibuat otomatis
+  saat pembayaran lunas. Detail: `docs/api-pembayaran.md`.
 - Detail menyembunyikan tautan materi sebelum kursus dibeli.
 
 ## Progres, sesi, dan tugas
@@ -87,8 +87,9 @@ Syarat global ada di `config/lms.php`:
 ],
 ```
 
-Kehadiran dihitung dari sesi yang sudah selesai. Jika pelatihan tidak punya evaluasi atau sesi,
-syarat terkait dianggap terpenuhi. PDF dibuat tanpa dependensi eksternal (A4 lanskap, font standar)
+Sertifikat hanya dapat diajukan setelah peserta benar-benar mengikuti pelatihan: **seluruh materi
+selesai**, seluruh evaluasi dinilai dengan rata-rata minimal, dan kehadiran sesi lampau memenuhi batas.
+Jika pelatihan tidak punya materi, evaluasi, atau sesi, syarat terkait dianggap terpenuhi. PDF dibuat tanpa dependensi eksternal (A4 lanskap, font standar)
 dan datanya disalin dari `certificates.data`.
 
 ## Review di laman Admin

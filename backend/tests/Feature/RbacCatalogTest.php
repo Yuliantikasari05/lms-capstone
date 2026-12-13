@@ -80,7 +80,8 @@ class RbacCatalogTest extends TestCase
             'learning.view', 'learning.progress', 'assignments.submit', 'schedule.view', 'schedule.join',
             'reports.view', 'leaderboard.view',
             'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
-            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request',
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.certificates.request',
+            'payments.checkout', 'payments.self',
             'lembaga.students.view', 'lembaga.vouchers.view', 'lembaga.vouchers.create', 'lembaga.vouchers.update', 'lembaga.vouchers.delete',
             'lembaga.pricing.view', 'lembaga.pricing.update', 'lembaga.profile.view', 'lembaga.profile.update', 'lembaga.report.view',
         ], $notForAdmin);
@@ -121,11 +122,13 @@ class RbacCatalogTest extends TestCase
         $this->assertEqualsCanonicalizing([
             'dashboard.siswa', 'learning.view', 'learning.progress', 'assignments.submit',
             'schedule.view', 'schedule.join', 'reports.view', 'leaderboard.view',
+            'payments.checkout', 'payments.self',
         ], Catalog::assignable(Catalog::SISWA));
         // Karyawan: pelatihan/webinar, evaluasi, laporan, dan sertifikat yang hanya menyentuh data miliknya.
         $this->assertEqualsCanonicalizing([
             'dashboard.karyawan', 'karyawan.learning.view', 'karyawan.learning.progress', 'karyawan.sessions.join',
-            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.enroll', 'karyawan.certificates.request',
+            'karyawan.assignments.submit', 'karyawan.reports.view', 'karyawan.certificates.request',
+            'payments.checkout', 'payments.self',
         ], Catalog::assignable(Catalog::KARYAWAN));
     }
 
@@ -165,7 +168,7 @@ class RbacCatalogTest extends TestCase
 
         // Urutan hi-fi: Dashboard, Manajemen Pengguna, Kurikulum dan Kursus, Gamifikasi & XP, Setting.
         // Kupon dan Lembaga Bimbingan ditambahkan karena keduanya menu Admin yang nyata (sidebar hi-fi).
-        $this->assertSame(['Dashboard', 'Manajemen Pengguna', 'Kurikulum dan Kursus', 'Tugas dan Ujian', 'Manajemen Kupon', 'Gamifikasi dan XP', 'Lembaga Bimbingan', 'Setting'], $names);
+        $this->assertSame(['Dashboard', 'Manajemen Pengguna', 'Kurikulum dan Kursus', 'Tugas dan Ujian', 'Pembayaran dan Sertifikat', 'Manajemen Kupon', 'Gamifikasi dan XP', 'Lembaga Bimbingan', 'Setting'], $names);
     }
 
     public function test_the_admin_matrix_has_the_activities_and_cr_u_d_columns_of_the_hifi(): void

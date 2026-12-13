@@ -79,31 +79,11 @@ class KaryawanApiTest extends TestCase
             ->assertJsonFragment(['title' => 'Excel untuk Karyawan', 'price' => 150000, 'is_enrolled' => false]);
     }
 
-    public function test_karyawan_membeli_pelatihan_dan_tidak_bisa_membeli_dua_kali(): void
+    public function test_pembelian_karyawan_hanya_lewat_modul_pembayaran(): void
     {
+        // Jalur lama yang membuka akses tanpa membayar sudah dihapus.
         $this->as($this->employee)
             ->postJson("/api/v1/karyawan/courses/{$this->training->id}/enroll")
-            ->assertCreated()
-            ->assertJsonPath('data.paid_amount', 150000);
-
-        $this->assertDatabaseHas('enrollments', [
-            'course_id' => $this->training->id,
-            'user_id' => $this->employee->id,
-            'status' => Enrollment::STATUS_ACTIVE,
-            'source' => Enrollment::SOURCE_PURCHASE,
-        ]);
-
-        $this->as($this->employee)
-            ->postJson("/api/v1/karyawan/courses/{$this->training->id}/enroll")
-            ->assertUnprocessable();
-    }
-
-    public function test_karyawan_tidak_bisa_membeli_kursus_akademik(): void
-    {
-        $academic = Course::factory()->academic()->active()->mentoredBy($this->mentor)->create();
-
-        $this->as($this->employee)
-            ->postJson("/api/v1/karyawan/courses/{$academic->id}/enroll")
             ->assertNotFound();
     }
 
@@ -115,7 +95,12 @@ class KaryawanApiTest extends TestCase
             ->assertJsonPath('data.is_enrolled', false)
             ->assertJsonPath('data.modules.0.materials.0.external_url', null);
 
-        $this->as($this->employee)->postJson("/api/v1/karyawan/courses/{$this->training->id}/enroll")->assertCreated();
+        Enrollment::factory()->create([
+            'course_id' => $this->training->id,
+            'user_id' => $this->employee->id,
+            'status' => Enrollment::STATUS_ACTIVE,
+            'source' => Enrollment::SOURCE_PURCHASE,
+        ]);
 
         $this->as($this->employee)
             ->getJson("/api/v1/karyawan/courses/{$this->training->id}")

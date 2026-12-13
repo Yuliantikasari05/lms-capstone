@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminSummaryController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,9 @@ Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class);
 
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+    // Webhook Midtrans: tanpa login, keabsahan dijamin tanda tangan (signature_key) pada body.
+    Route::post('payments/notification', [PaymentController::class, 'notification'])->middleware('throttle:300,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         // Logout selalu boleh, bahkan untuk akun yang sudah dinonaktifkan.
@@ -57,6 +61,9 @@ Route::prefix('v1')->group(function () {
 
             // Modul belajar Karyawan (pelatihan, webinar, laporan, sertifikat): lihat routes/api/karyawan.php
             require __DIR__.'/api/karyawan.php';
+
+            // Pembayaran Midtrans (checkout, riwayat, daftar Admin): lihat routes/api/payments.php
+            require __DIR__.'/api/payments.php';
 
             // Pengaturan Admin: Role dan Akses (matriks izin): lihat routes/api/settings.php
             require __DIR__.'/api/settings.php';

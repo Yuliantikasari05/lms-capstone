@@ -24,8 +24,6 @@ Route::get('karyawan/summary', KaryawanSummaryController::class)->middleware('pe
 Route::get('karyawan/catalog', [KaryawanCourseController::class, 'catalog'])->middleware('permission:karyawan.learning.view');
 Route::get('karyawan/courses', [KaryawanCourseController::class, 'index'])->middleware('permission:karyawan.learning.view');
 Route::get('karyawan/courses/{course}', [KaryawanCourseController::class, 'show'])->middleware('permission:karyawan.learning.view');
-Route::post('karyawan/courses/{course}/enroll', [KaryawanCourseController::class, 'enroll'])
-    ->middleware(['permission:karyawan.enroll', 'throttle:20,1']);
 
 // Progres dan waktu belajar.
 Route::post('karyawan/materials/{material}/complete', [KaryawanProgressController::class, 'complete'])->middleware('permission:karyawan.learning.progress');
