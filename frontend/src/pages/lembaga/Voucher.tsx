@@ -188,7 +188,7 @@ export default function LembagaVoucher() {
 
       <section aria-labelledby="voucher-heading">
         <div className="flex items-center justify-between gap-3 rounded-t-xl border border-slate-200 bg-white px-4 py-3.5 sm:px-5">
-          <h1 id="voucher-heading" className="text-lg font-bold text-slate-900">Voucher</h1>
+          <h1 id="voucher-heading" className="text-2xl font-bold tracking-tight text-slate-900">Voucher</h1>
           <Button onClick={openCreate} icon={<Plus className="h-4 w-4" aria-hidden />} className="shrink-0 px-3 py-2 text-xs sm:text-sm">
             Tambah Voucher
           </Button>
@@ -206,7 +206,7 @@ export default function LembagaVoucher() {
             return (
               <article key={voucher.id} className="relative flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${available ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${available ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                     {available && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />}
                     {available ? 'Aktif' : voucher.status_label}
                   </span>
@@ -238,20 +238,20 @@ export default function LembagaVoucher() {
 
                 <h2 className="mt-2 truncate text-sm font-semibold text-slate-900" title={name}>{name}</h2>
                 <div className="mt-2 flex w-fit items-center gap-1 rounded-md bg-slate-100 px-2 py-1">
-                  <span className="font-mono text-[11px] font-bold tracking-wider text-brand-700">{voucher.code}</span>
+                  <span className="font-mono text-xs font-bold tracking-wider text-brand-700">{voucher.code}</span>
                   <button type="button" aria-label={`Salin kode ${voucher.code}`} title="Salin kode" onClick={() => copyCode(voucher.code)} className="rounded p-0.5 text-slate-500 hover:bg-white hover:text-brand-700">
-                    <Copy className="h-3 w-3" aria-hidden />
+                    <Copy className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 </div>
-                <div className="mt-4 flex items-center justify-between text-[11px]">
+                <div className="mt-4 flex items-center justify-between text-xs">
                   <span className="text-slate-500">Penggunaan</span>
                   <span className="font-medium text-slate-700">{voucher.used_count}/{voucher.usage_limit ?? '∞'}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
                   <div className={`h-full rounded-full ${available ? 'bg-emerald-600' : 'bg-slate-300'}`} style={{ width: `${progress}%` }} />
                 </div>
-                <p className={`mt-2.5 flex items-center gap-1.5 text-[11px] ${voucher.status === 'expired' ? 'text-red-600' : 'text-slate-500'}`}>
-                  <CalendarDays className="h-3 w-3 shrink-0" aria-hidden />
+                <p className={`mt-2.5 flex items-center gap-1.5 text-xs ${voucher.status === 'expired' ? 'text-red-600' : 'text-slate-500'}`}>
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   Kedaluwarsa: {formatDate(voucher.expires_at)}
                 </p>
                 <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
@@ -327,7 +327,7 @@ export default function LembagaVoucher() {
               <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
             </div>
           </Field>
-          <Field id="voucher-module" label="Pilih Modul">
+          <Field id="voucher-module" label="Pilih Program">
             <select id="voucher-module" className={inputClass()} value={form.module} onChange={(event) => setForm((current) => ({ ...current, module: event.target.value }))} disabled={dialog === 'detail'}>
               <option value="">Semua program</option>
               {moduleList.map((program) => <option key={program.id} value={program.title}>{program.title}</option>)}
@@ -379,7 +379,7 @@ function MetricCard({
     <article className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${styles[tone]}`}>{icon}</span>
       <div>
-        <p className="text-[10px] font-semibold tracking-wide text-slate-500">{label}</p>
+        <p className="text-xs font-semibold tracking-wide text-slate-500">{label}</p>
         <p className="mt-0.5 text-xl font-bold leading-6 text-slate-900">{value}</p>
       </div>
     </article>

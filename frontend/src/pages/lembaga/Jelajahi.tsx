@@ -97,7 +97,7 @@ export default function LembagaJelajahi() {
 
       <section aria-labelledby="explore-modules-title">
         <h1 id="explore-modules-title" className="mb-4 text-2xl font-bold tracking-tight text-slate-900">
-          Daftar Modul
+          Daftar Program
         </h1>
         {report.loading && !report.data && <Spinner label="Memuat program…" />}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -117,7 +117,7 @@ export default function LembagaJelajahi() {
           RINGKASAN LAPORAN &amp; PENDAPATAN
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <SummaryMetric icon={<LayoutGrid className="h-4 w-4" aria-hidden />} label="Total modul aktif" value={String(summary?.active_programs ?? 0)} />
+          <SummaryMetric icon={<LayoutGrid className="h-4 w-4" aria-hidden />} label="Program aktif" value={String(summary?.active_programs ?? 0)} />
           <SummaryMetric icon={<Users className="h-4 w-4" aria-hidden />} label="Total siswa enroll" value={String(summary?.total_enrollments ?? 0)} />
           <SummaryMetric
             icon={<Wallet className="h-4 w-4" aria-hidden />}
@@ -143,8 +143,8 @@ export default function LembagaJelajahi() {
                   <ModuleIconBox icon={icon} compact />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-semibold text-slate-900">{program.title}</span>
-                    <span className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                    <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                      <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700">
                         {program.status_label.toUpperCase()}
                       </span>
                       <span>·</span>
@@ -153,13 +153,13 @@ export default function LembagaJelajahi() {
                   </span>
                   <span className="hidden text-right sm:block">
                     <span className="block text-xs font-semibold text-slate-800">{program.students_count} siswa</span>
-                    <span className="text-[10px] text-slate-500">enroll</span>
+                    <span className="text-xs text-slate-500">enroll</span>
                   </span>
                   <span className="text-right">
                     <span className="block whitespace-nowrap text-xs font-semibold text-emerald-700">
                       {formatCurrency(program.revenue)}
                     </span>
-                    <span className="text-[10px] text-slate-500">pendapatan</span>
+                    <span className="text-xs text-slate-500">pendapatan</span>
                   </span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -168,7 +168,7 @@ export default function LembagaJelajahi() {
                 </button>
                 {isOpen && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                    <span>{program.students_count} siswa terdaftar pada modul ini</span>
+                    <span>{program.students_count} siswa terdaftar pada program ini</span>
                     <span className="font-semibold text-emerald-700">
                       Total pendapatan: {formatCurrency(program.revenue)}
                     </span>
@@ -180,14 +180,14 @@ export default function LembagaJelajahi() {
         </ul>
         {report.data && programs.length === 0 && (
           <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
-            Belum ada program untuk dilaporkan. Tambahkan modul terlebih dahulu.
+            Belum ada program untuk dilaporkan. Tambahkan program terlebih dahulu.
           </p>
         )}
       </section>
 
       <Modal
         open={priceDialogOpen}
-        title="Atur Harga Modul"
+        title="Atur Harga Program"
         description={editingProgram?.title}
         onClose={() => setPriceDialogOpen(false)}
         size="xl"
@@ -287,7 +287,7 @@ export default function LembagaJelajahi() {
         onClose={() => setReportOpen(false)}
       >
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">Total modul aktif: {summary?.active_programs ?? 0}</p>
+          <p className="text-sm text-slate-600">Program aktif: {summary?.active_programs ?? 0}</p>
           <p className="text-sm text-slate-600">Total siswa enroll: {summary?.total_enrollments ?? 0}</p>
           <p className="text-sm text-slate-600">Voucher aktif: {summary?.active_vouchers ?? 0}</p>
           <p className="text-sm font-semibold text-emerald-700">Total pendapatan: {formatCurrency(summary?.total_revenue ?? 0)}</p>
@@ -315,7 +315,7 @@ function ExploreModuleCard({ program, icon, onSetPrice }: { program: LembagaProg
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className={`relative flex h-28 items-center justify-center ${moduleCover[icon].background}`}>
-        <span className="absolute left-3 top-3 rounded bg-black/20 px-2 py-1 text-[10px] font-semibold text-white">
+        <span className="absolute left-3 top-3 rounded bg-black/20 px-2 py-1 text-xs font-semibold text-white">
           {program.category ?? 'UMUM'}
         </span>
         <ModuleIllustration icon={icon} />
@@ -325,7 +325,7 @@ function ExploreModuleCard({ program, icon, onSetPrice }: { program: LembagaProg
         <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{program.description ?? 'Program pembelajaran lembaga.'}</p>
         <div className="mt-3 flex items-center gap-4 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1">
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden /> {program.modules_count} Modul
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden /> {program.modules_count} Bab
           </span>
           <span className="inline-flex items-center gap-1" title="Rating belum tersedia">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden /> —
@@ -334,7 +334,7 @@ function ExploreModuleCard({ program, icon, onSetPrice }: { program: LembagaProg
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="min-w-0">
             {program.discount_price !== null && program.discount_price < program.price && (
-              <p className="text-[11px] text-slate-400 line-through">{formatCurrency(program.price)}</p>
+              <p className="text-xs text-slate-400 line-through">{formatCurrency(program.price)}</p>
             )}
             <p className={`whitespace-nowrap text-lg font-bold ${currentPrice === 0 ? 'text-brand-700' : 'text-emerald-700'}`}>
               {currentPrice === 0 ? 'Gratis' : formatCurrency(currentPrice)}

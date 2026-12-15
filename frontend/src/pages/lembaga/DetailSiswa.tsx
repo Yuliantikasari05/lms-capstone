@@ -68,7 +68,7 @@ export default function DetailSiswa() {
               <span aria-hidden>/</span>
               <span className="text-white/90">Detail Siswa</span>
             </nav>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Detail Pembelajaran Siswa</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Detail Pembelajaran Siswa</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-100">
               Pantau program yang diikuti dan aktivitas kelas untuk membantu kesuksesan akademik {data?.name ?? 'siswa'}.
             </p>
@@ -128,7 +128,7 @@ export default function DetailSiswa() {
           <div className="space-y-5">
             <section aria-label="Ringkasan progres siswa" className="grid gap-3 sm:grid-cols-3">
               <MetricCard
-                label="Progres Kursus"
+                label="Progres Program"
                 value={data.metrics.progress_percent === null ? '—' : `${data.metrics.progress_percent}%`}
                 icon={<TrendingUp className="h-5 w-5" aria-hidden />}
                 iconStyle="bg-blue-50 text-blue-700"
@@ -150,16 +150,16 @@ export default function DetailSiswa() {
               />
             </section>
 
-            <section aria-labelledby="active-courses-heading" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <section aria-labelledby="active-programs-heading" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                 <div>
-                  <h2 id="active-courses-heading" className="font-bold text-slate-900">Kursus Aktif</h2>
+                  <h2 id="active-programs-heading" className="font-bold text-slate-900">Program Aktif</h2>
                   <p className="mt-0.5 text-xs text-slate-500">Program lembaga yang diikuti siswa</p>
                 </div>
                 <span className="text-xs font-semibold text-blue-700">{programs.length} program</span>
               </header>
-              <div className="hidden grid-cols-[minmax(190px,1.3fr)_minmax(130px,1fr)_100px_28px] gap-4 bg-slate-50 px-5 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 sm:grid">
-                <span>Nama Kursus</span>
+              <div className="hidden grid-cols-[minmax(190px,1.3fr)_minmax(130px,1fr)_100px_28px] gap-4 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-slate-500 sm:grid">
+                <span>Nama Program</span>
                 <span>Progres</span>
                 <span>Status</span>
                 <span className="sr-only">Aksi</span>
@@ -187,7 +187,7 @@ export default function DetailSiswa() {
                         <div className="h-full rounded-full bg-blue-600" style={{ width: `${program.progress_percent ?? 0}%` }} />
                       </div>
                     </div>
-                    <span className="w-fit rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                    <span className="w-fit rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
                       {program.status === 'active' ? 'Berjalan' : 'Selesai'}
                     </span>
                     <button
@@ -230,7 +230,7 @@ function ProfileDetail({ label, value, icon }: { label: string; value: string; i
     <div className="flex items-start gap-3">
       <span className="mt-0.5 text-slate-400">{icon ?? <CheckCircle2 className="h-4 w-4" aria-hidden />}</span>
       <div>
-        <dt className="text-[11px] text-slate-500">{label}</dt>
+        <dt className="text-xs text-slate-500">{label}</dt>
         <dd className="mt-0.5 text-sm font-medium text-slate-800">{value}</dd>
       </div>
     </div>

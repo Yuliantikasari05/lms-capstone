@@ -6,25 +6,25 @@ import { Modal } from '../../components/ui/Modal'
 import type { ReactNode } from 'react'
 import type { ManagedModule } from './moduleData'
 
-export type ModuleDetailTab = 'Modules' | 'Sessions' | 'Resources' | 'Discussions'
+export type ModuleDetailTab = 'Kurikulum' | 'Sesi' | 'Semua Materi' | 'Diskusi'
 
-const TABS: ModuleDetailTab[] = ['Modules', 'Sessions', 'Resources', 'Discussions']
+const TABS: ModuleDetailTab[] = ['Kurikulum', 'Sesi', 'Semua Materi', 'Diskusi']
 
 export function ModuleDetailHeader({
   activeTab,
   onTabChange,
-  onAddModule,
+  onAddChapter,
   module,
   onRename,
 }: {
   activeTab: ModuleDetailTab
   onTabChange: (tab: ModuleDetailTab) => void
-  onAddModule: () => void
+  onAddChapter: () => void
   module?: ManagedModule
   onRename: (title: string) => void
 }) {
   const [editOpen, setEditOpen] = useState(false)
-  const title = module?.title || 'Nama Modul Tidak Ditemukan'
+  const title = module?.title || 'Program Tidak Ditemukan'
   const [draftTitle, setDraftTitle] = useState(title)
 
   function saveTitle() {
@@ -39,21 +39,21 @@ export function ModuleDetailHeader({
         to="/lembaga/modules"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 transition hover:text-brand-900"
       >
-        <span aria-hidden>←</span> Kembali ke Kelola Modul
+        <span aria-hidden>←</span> Kembali ke Daftar Program
       </Link>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold tracking-wide text-emerald-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold tracking-wide text-emerald-800">
                 <GraduationCap className="h-3.5 w-3.5" aria-hidden /> INSTRUCTOR
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                 <Check className="h-3.5 w-3.5" aria-hidden /> Terverifikasi
               </span>
             </div>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-500">
               <CourseMetric icon={<BookOpen className="h-4 w-4" aria-hidden />} label={`${module?.chapters ?? 0} Bab Utama`} />
               <CourseMetric icon={<Clock3 className="h-4 w-4" aria-hidden />} label={`${module?.studyHours ?? 0} Jam Belajar`} />
@@ -72,14 +72,14 @@ export function ModuleDetailHeader({
             >
               Edit
             </Button>
-            <Button onClick={onAddModule} icon={<Plus className="h-4 w-4" aria-hidden />} className="px-3 py-2">
-              Module
+            <Button onClick={onAddChapter} icon={<Plus className="h-4 w-4" aria-hidden />} className="px-3 py-2">
+              Tambah Bab
             </Button>
           </div>
         </div>
       </section>
 
-      <nav role="tablist" aria-label="Detail modul" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      <nav role="tablist" aria-label="Detail program" className="flex gap-1 overflow-x-auto border-b border-slate-200">
         {TABS.map((tab) => (
           <button
             key={tab}
@@ -100,7 +100,7 @@ export function ModuleDetailHeader({
 
       <Modal
         open={editOpen}
-        title="Edit Informasi Modul"
+        title="Edit Informasi Program"
         onClose={() => setEditOpen(false)}
         footer={
           <>
@@ -112,7 +112,7 @@ export function ModuleDetailHeader({
         }
       >
         <label htmlFor="detail-module-title" className="mb-1 block text-sm font-medium text-slate-700">
-          Nama modul
+          Nama program
         </label>
         <input
           id="detail-module-title"

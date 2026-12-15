@@ -135,7 +135,7 @@ function InstructorProfile({ user, profile }: { user: InstitutionProfileData; pr
         </div>
 
         <div className="border-t border-slate-100 pt-5">
-          <h2 className="text-[11px] font-bold tracking-[0.14em] text-slate-500">STATISTIK MENGAJAR</h2>
+          <h2 className="text-xs font-bold tracking-[0.12em] text-slate-500">STATISTIK MENGAJAR</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {instructorStats.map((stat) => (
               <article key={stat.label} className="rounded-xl bg-slate-50 px-4 py-3.5">

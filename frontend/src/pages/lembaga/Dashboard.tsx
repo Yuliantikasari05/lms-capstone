@@ -49,8 +49,7 @@ export default function LembagaDashboard() {
   const [saving, setSaving] = useState(false)
 
   const cards = summary.data?.cards
-  const activeModules = cards?.active_programs ?? 0
-  const moduleProgress = Math.min(activeModules, 10)
+  const activePrograms = cards?.active_programs
   const visibleModules = (summary.data?.programs ?? []).slice(0, 3)
 
   async function createModule(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +63,7 @@ export default function LembagaDashboard() {
       setModuleName('')
       setModuleLevel('SMA/SMK')
       setModuleDialogOpen(false)
-      setNotice(`Program "${title}" dibuat sebagai draf. Lengkapi kurikulum di Kelola Modul.`)
+      setNotice(`Program "${title}" dibuat sebagai draf. Lengkapi kurikulum di Kelola Program.`)
       summary.reload()
     } catch (error) {
       setNotice(toApiError(error).message)
@@ -94,38 +93,30 @@ export default function LembagaDashboard() {
       <section aria-label="Ringkasan lembaga" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <SummaryCard
           icon={<BookCopy className="h-5 w-5" aria-hidden />}
-          value={activeModules}
-          label="Modul Aktif"
+          value={activePrograms ?? '—'}
+          label="Program Aktif"
           tone="green"
-          footer={
-            <div className="flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-emerald-700 transition-all" style={{ width: `${moduleProgress * 10}%` }} />
-              </div>
-              <span className="text-xs text-slate-500">{moduleProgress}/10</span>
-            </div>
-          }
         />
         <SummaryCard
           icon={<Users className="h-5 w-5" aria-hidden />}
-          value={cards?.total_students ?? 0}
+          value={cards?.total_students ?? '—'}
           label="Total Siswa"
           tone="blue"
         />
         <SummaryCard
           icon={<CheckSquare className="h-5 w-5" aria-hidden />}
-          value={cards?.total_enrollments ?? 0}
+          value={cards?.total_enrollments ?? '—'}
           label="Total Enrollments"
           tone="sand"
         />
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-bold text-slate-900">Aksi Cepat</h2>
+        <h2 className="text-xl font-bold text-slate-900">Aksi Cepat</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <QuickAction
             icon={<Plus className="h-5 w-5" aria-hidden />}
-            label="Tambah Modul Baru"
+            label="Tambah Program Baru"
             tone="blue"
             onClick={() => setModuleDialogOpen(true)}
           />
@@ -148,7 +139,7 @@ export default function LembagaDashboard() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 id="my-modules-title" className="text-xl font-bold text-slate-900">
-              Modul Saya
+              Program Saya
             </h2>
             <p className="mt-0.5 text-sm text-slate-500">Program pembelajaran yang dikelola lembagamu.</p>
           </div>
@@ -175,14 +166,14 @@ export default function LembagaDashboard() {
           <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
             <BookCopy className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
             <h3 className="mt-3 font-semibold text-slate-800">Belum ada program</h3>
-            <p className="mt-1 text-sm text-slate-500">Tambahkan modul pertama untuk mulai membangun pembelajaran opsional.</p>
+            <p className="mt-1 text-sm text-slate-500">Tambahkan program pertama untuk mulai membangun pembelajaran.</p>
           </div>
         )}
       </section>
 
       <Modal
         open={moduleDialogOpen}
-        title="Tambah Modul Baru"
+        title="Tambah Program Baru"
         description="Buat program pembelajaran opsional untuk lembagamu."
         onClose={() => setModuleDialogOpen(false)}
         footer={
@@ -191,13 +182,13 @@ export default function LembagaDashboard() {
               Batal
             </Button>
             <Button type="submit" form="create-module-form" disabled={saving} icon={<Plus className="h-4 w-4" aria-hidden />}>
-              {saving ? 'Menyimpan…' : 'Tambah Modul'}
+              {saving ? 'Menyimpan…' : 'Tambah Program'}
             </Button>
           </>
         }
       >
         <form id="create-module-form" className="space-y-4" onSubmit={createModule}>
-          <Field id="module-name" label="Nama modul">
+          <Field id="module-name" label="Nama program">
             <input
               id="module-name"
               className={inputClass()}
@@ -223,7 +214,7 @@ export default function LembagaDashboard() {
             </select>
           </Field>
           <p className="text-xs leading-5 text-slate-500">
-            Program dibuat sebagai draf. Isi bab, materi, dan harga lewat menu Kelola Modul dan Jelajahi.
+            Program dibuat sebagai draf. Isi bab dan materi lewat menu Kelola Program, lalu atur harganya di Jelajahi.
           </p>
         </form>
       </Modal>
@@ -235,10 +226,10 @@ export default function LembagaDashboard() {
         onClose={() => setReportDialogOpen(false)}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <ReportMetric label="Total siswa" value={`${cards?.total_students ?? 0} siswa`} />
-          <ReportMetric label="Total enrollment" value={`${cards?.total_enrollments ?? 0} enrollment`} />
-          <ReportMetric label="Modul aktif" value={`${activeModules} modul`} />
-          <ReportMetric label="Pemasukan kerja sama" value={`Rp ${currency.format(cards?.total_revenue ?? 0)}`} />
+          <ReportMetric label="Total siswa" value={cards ? `${cards.total_students} siswa` : '—'} />
+          <ReportMetric label="Total enrollment" value={cards ? `${cards.total_enrollments} enrollment` : '—'} />
+          <ReportMetric label="Program aktif" value={cards ? `${cards.active_programs} program` : '—'} />
+          <ReportMetric label="Pemasukan kerja sama" value={cards ? `Rp ${currency.format(cards.total_revenue)}` : '—'} />
         </div>
         <button
           type="button"
@@ -254,7 +245,7 @@ export default function LembagaDashboard() {
 
       <Modal
         open={selectedModule !== null}
-        title={selectedModule?.title ?? 'Detail Modul'}
+        title={selectedModule?.title ?? 'Detail Program'}
         description="Ringkasan program pada dashboard."
         onClose={() => setSelectedModule(null)}
         footer={
@@ -269,7 +260,7 @@ export default function LembagaDashboard() {
               }}
               icon={<ArrowRight className="h-4 w-4" aria-hidden />}
             >
-              Kelola Modul
+              Kelola Program
             </Button>
           </>
         }
@@ -277,7 +268,7 @@ export default function LembagaDashboard() {
         {selectedModule && (
           <div className="grid grid-cols-2 gap-3">
             <ReportMetric label="Target peserta" value={selectedModule.category ?? 'Umum'} />
-            <ReportMetric label="Materi" value={`${selectedModule.modules_count} modul`} />
+            <ReportMetric label="Bab" value={`${selectedModule.modules_count} bab`} />
             <ReportMetric label="Sesi belajar" value={`${selectedModule.sessions_count} sesi`} />
             <ReportMetric label="Status" value={selectedModule.status_label} />
             <ReportMetric label="Harga" value={selectedModule.price_label} />
@@ -378,7 +369,7 @@ function ModuleCard({ program, tone, onClick }: { program: LembagaProgram; tone:
           strokeWidth={1.25}
           aria-label={style.label}
         />
-        <span className="absolute right-3 top-3 rounded-md bg-white/90 px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm">
+        <span className="absolute right-3 top-3 rounded-md bg-white/90 px-2 py-1 text-xs font-bold text-slate-700 shadow-sm">
           {program.category ?? 'Umum'}
         </span>
       </div>
@@ -386,7 +377,7 @@ function ModuleCard({ program, tone, onClick }: { program: LembagaProgram; tone:
         <h3 className="min-h-12 text-lg font-bold leading-6 text-slate-900">{program.title}</h3>
         <div className="mt-3 flex items-center gap-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1">
-            <Folder className="h-3.5 w-3.5" aria-hidden /> {program.modules_count} Modul
+            <Folder className="h-3.5 w-3.5" aria-hidden /> {program.modules_count} Bab
           </span>
           <span className="inline-flex items-center gap-1">
             <Clock3 className="h-3.5 w-3.5" aria-hidden /> {program.sessions_count} Sesi

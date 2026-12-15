@@ -108,7 +108,7 @@ export const ROLE_CONFIG: Record<RoleSlug, RoleConfig> = {
     label: 'Lembaga Bimbingan',
     items: [
       { key: 'overview', label: 'Ringkasan', path: '', icon: LayoutDashboard },
-      { key: 'modules', label: 'Kelola Modul', path: 'modules', icon: Layers },
+      { key: 'modules', label: 'Kelola Program', path: 'modules', icon: Layers },
       { key: 'explore', label: 'Jelajahi', path: 'explore', icon: Compass },
       { key: 'students', label: 'Kelola Siswa', path: 'students', icon: Users },
       { key: 'vouchers', label: 'Voucher', path: 'vouchers', icon: Ticket },

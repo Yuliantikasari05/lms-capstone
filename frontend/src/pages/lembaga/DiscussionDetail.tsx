@@ -35,9 +35,13 @@ export default function DiscussionDetail() {
     <div className="space-y-6">
       <LembagaPageHeader onReportClick={() => setReportOpen(true)} />
       <ModuleDetailHeader
-        activeTab="Discussions"
-        onTabChange={(tab) => navigate(tab === 'Modules' ? '/lembaga/modules' : `/lembaga/modules/${courseId}/sessions`)}
-        onAddModule={() => navigate('/lembaga/modules/new')}
+        activeTab="Diskusi"
+        onTabChange={(tab) => navigate(`/lembaga/modules/${courseId}/sessions`, { state: { activeTab: tab } })}
+        onAddChapter={() =>
+          navigate(`/lembaga/modules/${courseId}/sessions`, {
+            state: { activeTab: 'Kurikulum', openChapterDialog: true },
+          })
+        }
         module={module}
         onRename={(title) => {
           void updateProgram(courseId, { title }).then(() => program.reload())
