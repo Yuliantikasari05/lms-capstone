@@ -194,7 +194,7 @@ export default function TambahModul() {
         status: 'draft',
       })
 
-      // Bab = modul kursus; materi tanpa berkas/tautan tidak dapat disimpan dan dilaporkan ke pengguna.
+      // Bab direpresentasikan sebagai resource `module` di API kursus.
       const moduleIds: number[] = []
       for (const chapter of chapters) {
         const created = await createModule(program.id, chapter.title)
@@ -228,7 +228,7 @@ export default function TambahModul() {
       }
 
       const skippedNote = skippedMaterials > 0 || (uploadedFiles.length > 0 && moduleIds.length === 0)
-        ? ' Materi tanpa berkas atau tautan belum disimpan; bagikan berkasnya lewat halaman modul.'
+        ? ' Materi tanpa berkas atau tautan belum disimpan; tambahkan berkasnya pada bab yang sesuai.'
         : ''
 
       setFormMessage(
@@ -252,20 +252,20 @@ export default function TambahModul() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 transition hover:text-brand-900"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Kembali ke Kelola Modul
+          Kembali ke Daftar Program
         </Link>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Tambah Modul Baru</h1>
-        <p className="mt-1 text-sm text-slate-500">Buat struktur dan konten untuk modul baru Anda.</p>
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Tambah Program Baru</h1>
+        <p className="mt-1 text-sm text-slate-500">Buat program pembelajaran beserta bab dan materi awalnya.</p>
       </div>
 
       <form className="space-y-5" onSubmit={saveModule}>
         <FormCard
           icon={<BookOpen className="h-5 w-5" aria-hidden />}
-          title="Identitas Modul"
+          title="Identitas Program"
           description="Tentukan nama, kategori, dan ringkasan pembelajaran."
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="module-name" label="Nama Modul">
+            <Field id="module-name" label="Nama Program">
               <input
                 id="module-name"
                 className={inputClass()}
@@ -305,7 +305,7 @@ export default function TambahModul() {
                 className={`${inputClass()} min-h-28 resize-y`}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Jelaskan secara singkat apa yang akan dipelajari di modul ini..."
+                placeholder="Jelaskan secara singkat apa yang akan dipelajari di program ini..."
                 maxLength={500}
                 rows={4}
               />
@@ -316,7 +316,7 @@ export default function TambahModul() {
         <FormCard
           icon={<Upload className="h-5 w-5" aria-hidden />}
           title="Materi Pembelajaran"
-          description="Unggah materi pendukung untuk modul Anda."
+          description="Tambahkan materi awal pada bab program Anda."
         >
           <input
             ref={pdfInputRef}
@@ -500,7 +500,7 @@ export default function TambahModul() {
             className="px-4 py-2 text-sm"
             onClick={() => setFormMessage('')}
           >
-            {busy ? 'Menyimpan…' : 'Simpan Modul'}
+            {busy ? 'Menyimpan…' : 'Simpan Program'}
           </Button>
         </div>
       </form>

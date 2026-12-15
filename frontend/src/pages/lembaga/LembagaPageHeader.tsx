@@ -19,11 +19,11 @@ export function LembagaPageHeader({
           <h1 className="text-2xl font-bold tracking-tight">
             Halo, {user?.name || 'Mitra Lembaga'}!
           </h1>
-          <p className="mt-1 text-xs text-blue-100 sm:text-[13px]">{subtitle}</p>
+          <p className="mt-1 text-sm text-blue-100">{subtitle}</p>
         </div>
         <Button
           variant="secondary"
-          className="min-h-[34px] shrink-0 self-end border-white bg-white px-4 py-1.5 text-xs font-semibold text-brand-700 hover:bg-blue-50 sm:self-auto"
+          className="min-h-[36px] shrink-0 self-end border-white bg-white px-4 py-1.5 text-sm font-semibold text-brand-700 hover:bg-blue-50 sm:self-auto"
           onClick={onReportClick}
         >
           Lihat Laporan
@@ -40,7 +40,7 @@ export function LembagaPageHeader({
                   to={itemHref('lembaga', item)}
                   end={item.path === ''}
                   className={({ isActive }) =>
-                    `flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-xs font-semibold transition-colors sm:text-sm ${
+                    `flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
                       isActive
                         ? 'border-brand-600 text-brand-700'
                         : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'

@@ -1,4 +1,4 @@
-import type { Course, CourseModule, ClassSession, Material, MaterialType } from '../../features/courses/types'
+import type { Course, CourseModule, CourseStatus, ClassSession, Material, MaterialType } from '../../features/courses/types'
 import { API_BASE_URL, api } from '../../lib/api'
 import type { Paginated } from '../../types'
 
@@ -143,13 +143,15 @@ export interface ProgramInput {
   status?: 'draft' | 'active'
 }
 
+export type ProgramUpdateInput = Partial<Omit<ProgramInput, 'status'>> & { status?: CourseStatus }
+
 export async function createProgram(input: ProgramInput): Promise<Course> {
   const response = await api.post<{ data: Course }>('/courses', { type: 'institution', ...input })
 
   return response.data.data
 }
 
-export async function updateProgram(id: number, input: Partial<ProgramInput>): Promise<Course> {
+export async function updateProgram(id: number, input: ProgramUpdateInput): Promise<Course> {
   const response = await api.patch<{ data: Course }>(`/courses/${id}`, input)
 
   return response.data.data

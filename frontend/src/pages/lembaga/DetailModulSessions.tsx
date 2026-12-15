@@ -8,12 +8,12 @@ import {
   Video,
   X,
 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { Spinner } from '../../components/ui/States'
+import { ErrorState, Spinner } from '../../components/ui/States'
 import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import type { ClassSession } from '../../features/courses/types'
@@ -21,8 +21,10 @@ import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
 import { LembagaPageHeader } from './LembagaPageHeader'
 import { ResourcesTab } from './ResourcesTab'
 import { ModuleDetailHeader, type ModuleDetailTab } from './ModuleDetailHeader'
+import { ChapterMaterials } from './ChapterMaterials'
 import type { ManagedModule } from './moduleData'
 import {
+  createModule,
   createSession,
   deleteSession,
   fetchProgram,
@@ -52,9 +54,11 @@ const DEFAULT_DURATION_MINUTES = 120
 
 export default function DetailModulSessions() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { moduleId } = useParams()
   const courseId = Number(moduleId)
   const validId = Number.isInteger(courseId) && courseId > 0
+  const routeState = location.state as { activeTab?: ModuleDetailTab; openChapterDialog?: boolean } | null
 
   // Endpoint kursus, modul, dan sesi memakai aturan CoursePolicy yang sama seperti backend.
   const program = useApiData(() => fetchProgram(courseId), [courseId])
@@ -75,8 +79,10 @@ export default function DetailModulSessions() {
       }
     : undefined
 
-  const [activeTab, setActiveTab] = useState<ModuleDetailTab>('Sessions')
+  const [activeTab, setActiveTab] = useState<ModuleDetailTab>(routeState?.activeTab ?? 'Kurikulum')
   const [reportOpen, setReportOpen] = useState(false)
+  const [chapterDialogOpen, setChapterDialogOpen] = useState(false)
+  const [chapterTitle, setChapterTitle] = useState('')
   const [sessionDialog, setSessionDialog] = useState<'create' | 'edit' | null>(null)
   const [editingSessionId, setEditingSessionId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CourseSession | null>(null)
@@ -160,6 +166,41 @@ export default function DetailModulSessions() {
     }
   }
 
+  function openChapterDialog() {
+    setChapterTitle(`Bab ${(modules.data?.length ?? 0) + 1}`)
+    setChapterDialogOpen(true)
+  }
+
+  useEffect(() => {
+    if (!routeState?.openChapterDialog) return
+    if (modules.loading && !modules.data) return
+    setChapterTitle(`Bab ${(modules.data?.length ?? 0) + 1}`)
+    setChapterDialogOpen(true)
+    navigate(location.pathname, {
+      replace: true,
+      state: { activeTab: 'Kurikulum' },
+    })
+  }, [location.pathname, modules.data, modules.loading, navigate, routeState?.openChapterDialog])
+
+  async function saveChapter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const title = chapterTitle.trim()
+    if (!title || busy) return
+
+    setBusy(true)
+    try {
+      await createModule(courseId, title)
+      setNotice(`Bab "${title}" berhasil ditambahkan.`)
+      setChapterDialogOpen(false)
+      modules.reload()
+      program.reload()
+    } catch (error) {
+      setNotice(toApiError(error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function renameModule(title: string) {
     try {
       await updateProgram(courseId, { title })
@@ -171,10 +212,6 @@ export default function DetailModulSessions() {
   }
 
   function changeTab(tab: ModuleDetailTab) {
-    if (tab === 'Modules') {
-      navigate('/lembaga/modules')
-      return
-    }
     setActiveTab(tab)
   }
 
@@ -183,10 +220,10 @@ export default function DetailModulSessions() {
       <div className="space-y-6">
         <LembagaPageHeader onReportClick={() => setReportOpen(true)} />
         {validId ? (
-          <Spinner label="Memuat modul…" />
+          <Spinner label="Memuat program…" />
         ) : (
           <p className="rounded-xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-500">
-            Modul tidak ditemukan.
+            Program tidak ditemukan.
           </p>
         )}
       </div>
@@ -199,7 +236,7 @@ export default function DetailModulSessions() {
       <ModuleDetailHeader
         activeTab={activeTab}
         onTabChange={changeTab}
-        onAddModule={() => navigate('/lembaga/modules/new')}
+        onAddChapter={openChapterDialog}
         module={module}
         onRename={renameModule}
       />
@@ -217,9 +254,52 @@ export default function DetailModulSessions() {
       )}
 
       <section aria-labelledby="upcoming-sessions-title">
-        {activeTab === 'Discussions' ? (
+        {activeTab === 'Kurikulum' ? (
+          <div className="space-y-4">
+            <header className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Kurikulum Program</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Buka setiap bab untuk mengelola materi dan melihat pratinjaunya.
+                </p>
+              </div>
+              <span className="text-sm text-slate-500">{modules.data?.length ?? 0} bab utama</span>
+            </header>
+            {modules.loading && !modules.data ? (
+              <Spinner label="Memuat kurikulum…" />
+            ) : modules.error ? (
+              <ErrorState error={modules.error} onRetry={modules.reload} />
+            ) : modules.data?.length ? (
+              <ol className="space-y-3">
+                {modules.data.map((chapter, index) => (
+                  <li key={chapter.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-sm font-semibold text-brand-700">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="truncate font-semibold text-slate-900">{chapter.title || `Bab ${index + 1}`}</h3>
+                          <p className="text-xs text-slate-500">{chapter.materials?.length ?? chapter.materials_count ?? 0} materi</p>
+                        </div>
+                      </div>
+                    </div>
+                    <ChapterMaterials chapter={chapter} onChanged={modules.reload} />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+                <p className="text-sm text-slate-500">Belum ada bab pada program ini.</p>
+                <Button onClick={openChapterDialog} icon={<Plus className="h-4 w-4" aria-hidden />} className="mt-4">
+                  Tambah Bab Pertama
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'Diskusi' ? (
           <CourseDiscussions courseId={courseId} />
-        ) : activeTab === 'Resources' ? (
+        ) : activeTab === 'Semua Materi' ? (
           <ResourcesTab modules={modules.data ?? []} onChanged={modules.reload} />
         ) : (
           <>
@@ -228,14 +308,14 @@ export default function DetailModulSessions() {
                 <h2 id="upcoming-sessions-title" className="text-xl font-bold text-slate-900">
                   Jadwal Sesi Mendatang
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">Atur jadwal belajar dan sesi mentoring modul Anda.</p>
+                <p className="mt-1 text-sm text-slate-500">Atur jadwal sesi belajar untuk program Anda.</p>
               </div>
               <Button
                 onClick={openCreateSession}
                 icon={<Plus className="h-4 w-4" aria-hidden />}
                 className="px-3 py-2"
               >
-                Sesi
+                Tambah Sesi
               </Button>
             </div>
 
@@ -262,6 +342,39 @@ export default function DetailModulSessions() {
           </>
         )}
       </section>
+
+      <Modal
+        open={chapterDialogOpen}
+        title="Tambah Bab Utama"
+        description={`Tambahkan bab ke program "${program.data?.title ?? ''}".`}
+        onClose={() => setChapterDialogOpen(false)}
+        dismissible={!busy}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setChapterDialogOpen(false)} disabled={busy}>
+              Batal
+            </Button>
+            <Button type="submit" form="chapter-form" disabled={busy} icon={<Plus className="h-4 w-4" aria-hidden />}>
+              {busy ? 'Menyimpan…' : 'Tambah Bab'}
+            </Button>
+          </>
+        }
+      >
+        <form id="chapter-form" onSubmit={saveChapter}>
+          <Field id="chapter-title" label="Nama bab utama">
+            <input
+              id="chapter-title"
+              className={inputClass()}
+              value={chapterTitle}
+              onChange={(event) => setChapterTitle(event.target.value)}
+              placeholder="Contoh: Pengenalan Dasar"
+              maxLength={150}
+              required
+              data-autofocus
+            />
+          </Field>
+        </form>
+      </Modal>
 
       <Modal
         open={sessionDialog !== null}
@@ -412,7 +525,7 @@ function SessionRow({
   return (
     <li className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
       <div className="flex h-[68px] w-[68px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-blue-100 bg-blue-50">
-        <span className="text-[11px] font-bold tracking-wider text-brand-700">{session.month}</span>
+        <span className="text-xs font-bold tracking-wider text-brand-700">{session.month}</span>
         <span className="mt-0.5 text-2xl font-bold leading-7 text-brand-800">{session.day}</span>
       </div>
 

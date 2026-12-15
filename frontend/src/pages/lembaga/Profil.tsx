@@ -55,10 +55,10 @@ export default function LembagaProfil() {
       />
 
       <section aria-label="Ringkasan lembaga" className="grid gap-4 sm:grid-cols-3">
-        <ProfileMetric icon={<Building2 className="h-6 w-6" aria-hidden />} value={String(data.stats.total_programs)} label="Program" hint="Program bimbingan milik lembaga" color="blue" />
-        <ProfileMetric icon={<Users className="h-6 w-6" aria-hidden />} value={String(data.stats.total_students)} label="Siswa" hint="Siswa yang terdaftar di program Anda" color="green" />
+        <ProfileMetric icon={<Building2 className="h-5 w-5" aria-hidden />} value={String(data.stats.total_programs)} label="Program" hint="Program bimbingan milik lembaga" color="blue" />
+        <ProfileMetric icon={<Users className="h-5 w-5" aria-hidden />} value={String(data.stats.total_students)} label="Siswa" hint="Siswa yang terdaftar di program Anda" color="green" />
         <ProfileMetric
-          icon={<Star className="h-6 w-6 fill-current" aria-hidden />}
+          icon={<Star className="h-5 w-5 fill-current" aria-hidden />}
           value={data.stats.rating === null ? '—' : data.stats.rating.toFixed(1).replace('.', ',')}
           label="Rating rata-rata"
           hint="Berdasarkan ulasan siswa"
@@ -85,7 +85,7 @@ export default function LembagaProfil() {
                 <Landmark className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="text-[11px] text-slate-500">Rekening pencairan</p>
+                <p className="text-xs text-slate-500">Rekening pencairan</p>
                 <p className="truncate text-sm font-semibold text-slate-800">{data.bank.configured ? (data.bank.label ?? 'Sudah diatur') : 'Belum diatur'}</p>
               </div>
             </li>
@@ -94,7 +94,7 @@ export default function LembagaProfil() {
                 <Percent className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="text-[11px] text-slate-500">Bagian lembaga dari setiap penjualan</p>
+                <p className="text-xs text-slate-500">Bagian lembaga dari setiap penjualan</p>
                 <p className="text-sm font-semibold text-slate-800">{data.revenue_share_percent === null ? 'Belum ditentukan' : `${data.revenue_share_percent}%`}</p>
               </div>
             </li>

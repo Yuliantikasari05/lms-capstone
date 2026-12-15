@@ -54,12 +54,12 @@ const DOCUMENT_TYPES: Record<DocumentType, 'pdf' | 'document' | 'video'> = {
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024
 
-/** Tab ini menampilkan materi dari modul program yang sedang dibuka (GET /courses/{id}/modules). */
+/** Tab ini menampilkan seluruh materi dari bab program yang sedang dibuka. */
 export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; onChanged: () => void }) {
   const materials = useMemo(() => modules.flatMap((module) => module.materials ?? []), [modules])
   const documents = useMemo(() => materials.filter(isStoredDocument).map(toResourceDocument), [materials])
   const links = useMemo(() => materials.filter(isExternalLink).map(toExternalLink), [materials])
-  // Reading list = seluruh materi program, lengkap dengan modul asalnya.
+  // Reading list = seluruh materi program, lengkap dengan bab asalnya.
   const readingList = useMemo<ReadingItem[]>(() => modules.flatMap((module) => (module.materials ?? []).map((material) => ({
     id: material.id,
     title: material.title,
@@ -247,7 +247,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Learning Materials</h2>
+          <h2 className="text-xl font-bold text-slate-900">Semua Materi Program</h2>
           <p className="mt-1 text-sm text-slate-500">
             Manage additional resources and reading lists for students.
           </p>
@@ -266,7 +266,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
           <header className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-4 sm:px-5">
             <Folder className="h-5 w-5 text-emerald-600" aria-hidden />
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold text-slate-900">Dokumen Modul</h3>
+              <h3 className="font-semibold text-slate-900">Dokumen Materi</h3>
               <p className="mt-0.5 text-xs text-slate-500">{documents.length} dokumen pendukung</p>
             </div>
           </header>
@@ -278,7 +278,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
                   <h4 className="truncate text-sm font-semibold text-slate-800">{document.title}</h4>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-slate-500">{document.date}</span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                       {document.type === 'PDF' ? document.size : document.type}
                     </span>
                     {document.type !== 'PDF' && (
@@ -292,7 +292,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
                       rel="noreferrer"
                       className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-xs text-brand-700 hover:underline"
                     >
-                      <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                      <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
                       {displayUrl(document.externalUrl)}
                     </a>
                   )}
@@ -322,11 +322,11 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
               </li>
             ))}
             {documents.length === 0 && (
-              <li className="px-4 py-6 text-center text-sm text-slate-500 sm:px-5">Belum ada dokumen pada modul ini.</li>
+              <li className="px-4 py-6 text-center text-sm text-slate-500 sm:px-5">Belum ada dokumen pada program ini.</li>
             )}
           </ul>
           <p className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-xs leading-5 text-slate-500 sm:px-5">
-            Dokumen diambil dari materi modul program ini dan langsung terlihat oleh siswa.
+            Dokumen diambil dari materi bab dalam program ini dan langsung terlihat oleh siswa.
           </p>
         </section>
 
@@ -436,7 +436,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
             />
           </Field>
           {editingDocument === null && (
-            <Field id="resource-module" label="Modul">
+            <Field id="resource-module" label="Bab">
               <select
                 id="resource-module"
                 className={inputClass()}
@@ -532,7 +532,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
             </div>
           </Field>
           <p className="text-xs leading-5 text-slate-500">
-            File dan tautan langsung dikirim ke server dan menjadi materi modul yang dipilih.
+            File dan tautan langsung dikirim ke server dan menjadi materi pada bab yang dipilih.
           </p>
         </form>
       </Modal>
@@ -560,7 +560,7 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
             <input id="link-title" className={inputClass()} value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} required maxLength={100} data-autofocus />
           </Field>
           {editingLink === null && (
-            <Field id="link-module" label="Modul">
+            <Field id="link-module" label="Bab">
               <select
                 id="link-module"
                 className={inputClass()}
@@ -579,14 +579,14 @@ export function ResourcesTab({ modules, onChanged }: { modules: CourseModule[]; 
           <Field id="link-url" label="URL">
             <input id="link-url" type="url" className={inputClass()} value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://example.com" required />
           </Field>
-          <p className="text-xs text-slate-500">Tautan menjadi materi modul dan dapat dibuka siswa.</p>
+          <p className="text-xs text-slate-500">Tautan menjadi materi pada bab dan dapat dibuka siswa.</p>
         </form>
       </Modal>
 
       <Modal
         open={deleteTarget !== null}
         title="Hapus resource?"
-        description={`"${deleteTarget?.title ?? ''}" akan dihapus dari materi modul.`}
+        description={`"${deleteTarget?.title ?? ''}" akan dihapus dari materi program.`}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>

@@ -1,6 +1,6 @@
 # API Lembaga Bimbingan (Swa-Layanan)
 
-Kontrak untuk halaman role **Lembaga Bimbingan**: dashboard, Kelola Modul, Jelajahi (harga & laporan),
+Kontrak untuk halaman role **Lembaga Bimbingan**: dashboard, Kelola Program, Jelajahi (harga & laporan),
 Kelola Siswa, Voucher, Profil, dan notifikasi. Semua endpoint di bawah `/api/v1`, memakai cookie sesi
 (login dulu). Galat mengikuti standar biasa: 401 belum login, 403 tanpa izin, 404 bukan milik lembaga ini,
 422 `{ "message": "...", "errors": { "kolom": ["pesan"] } }`.
@@ -16,7 +16,7 @@ Semua hanya untuk role Lembaga dan dapat dimatikan Admin di **Pengaturan > Role 
 | Izin | Kegunaan |
 |---|---|
 | `courses.view` / `courses.create` / `courses.update` | Program lembaga sendiri (buat, lihat, ubah) |
-| `content.manage` | Modul, materi, dan sesi program sendiri |
+| `content.manage` | Bab, materi, dan sesi program sendiri |
 | `lembaga.students.view` | Daftar dan detail siswa program lembaga |
 | `lembaga.vouchers.view/create/update/delete` | Voucher promosi lembaga |
 | `lembaga.pricing.view/update` | Harga normal dan harga diskon program |
@@ -47,14 +47,16 @@ Pendaftaran peserta tetap milik Admin (`enrollments.manage`); Lembaga hanya memb
 
 ## Program dan kurikulum
 
-Program adalah kursus jenis `institution`. CRUD-nya memakai endpoint kursus yang sudah ada:
+Istilah antarmuka Lembaga mengikuti hierarki **Program → Bab → Materi**. Program adalah kursus jenis
+`institution`; Bab adalah resource `module` pada API, sehingga `modules_count` berarti jumlah bab,
+bukan jumlah program. CRUD program memakai endpoint kursus yang sudah ada:
 
 - `GET /courses?type=institution` — daftar program milik lembaga (CoursePolicy membatasi kepemilikan).
 - `POST /courses` — body `{ "type": "institution", "title", "description", "category", "status": "draft|active" }`.
   Lembaga hanya boleh membuat jenis `institution`; jenis lain 422. Program lembaga tidak memakai Mentor sehingga
   boleh langsung aktif.
 - `PATCH /courses/{id}` — ubah judul, deskripsi, status program sendiri.
-- `POST /courses/{course}/modules`, `PATCH/DELETE /modules/{module}` — bab utama.
+- `POST /courses/{course}/modules`, `PATCH/DELETE /modules/{module}` — bab utama (disebut `module` di API).
 - `POST /modules/{module}/materials`, `PATCH/DELETE /materials/{material}` — materi (berkas atau tautan).
 - `GET/POST /courses/{course}/sessions`, `PATCH/DELETE /sessions/{session}` — sesi dan tautan meeting.
 

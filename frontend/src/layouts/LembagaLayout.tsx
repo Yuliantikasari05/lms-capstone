@@ -1,4 +1,4 @@
-import { Menu, X } from 'lucide-react'
+import { Building2, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AccountControls } from '../components/AccountControls'
@@ -22,14 +22,17 @@ export function LembagaLayout() {
   useEffect(() => setOpen(false), [pathname])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col font-poppins">
       <header className="border-b border-slate-200 bg-white text-slate-900 shadow-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500 text-white">
             <BrandIcon className="h-5 w-5" aria-hidden />
           </span>
           <span className="hidden text-lg font-semibold sm:inline">Learnify LMS</span>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{config.label}</span>
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-brand-100 bg-brand-50 px-3 text-xs font-semibold tracking-wide text-brand-700 shadow-sm">
+            <Building2 className="h-4 w-4" aria-hidden />
+            {config.label}
+          </span>
           <div className="flex-1" />
           <AccountControls />
           {!hasPageNavigation && (
