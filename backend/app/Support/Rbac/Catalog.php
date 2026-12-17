@@ -131,9 +131,15 @@ final class Catalog
             ], labels: [
                 self::MENTOR => ['Peserta Kursus yang Saya Ampu', 'Melihat peserta terdaftar pada kursus yang Anda ampu.'],
             ], own: [self::MENTOR]),
-            self::planned('curriculum', 'discussions', 'Kelola Diskusi dan Komentar', 'Menyetujui atau menghapus komentar dan diskusi pengguna.', [
-                self::ADMIN => ['create', 'read', 'update', 'delete'], self::MENTOR => ['create', 'read', 'update', 'delete'], self::LEMBAGA => ['create', 'read', 'update', 'delete'],
-            ], $planned),
+            self::act('curriculum', 'discussions', 'Kelola Diskusi dan Komentar', 'Menyetujui atau menghapus komentar dan diskusi pengguna.', [
+                'create' => ['courses.view', [self::ADMIN, self::MENTOR, self::LEMBAGA]],
+                'read' => ['courses.view', [self::ADMIN, self::MENTOR, self::LEMBAGA]],
+                'update' => ['content.manage', [self::ADMIN, self::LEMBAGA]],
+                'delete' => ['content.manage', [self::ADMIN, self::LEMBAGA]],
+            ], labels: [
+                self::MENTOR => ['Forum Diskusi Kursus yang Saya Ampu', 'Membaca dan membuat diskusi pada kursus yang Anda ampu.'],
+                self::LEMBAGA => ['Forum Diskusi Program Lembaga', 'Membaca, membuat, dan memoderasi diskusi pada program lembaga sendiri.'],
+            ], own: [self::MENTOR, self::LEMBAGA]),
             self::act('curriculum', 'exam_review', 'Review Soal Ujian', 'Menyetujui atau menolak pengajuan soal ujian dari Mentor (FR-11).', [
                 'read' => ['assignments.review', $A], 'update' => ['assignments.review', $A],
             ]),
@@ -149,7 +155,9 @@ final class Catalog
                 self::MENTOR => ['Absensi Sesi Kursus yang Saya Ampu', 'Mengisi kehadiran peserta pada sesi kursus yang Anda ampu.'],
                 self::ADMIN => ['Absensi Semua Sesi', 'Melihat dan mengoreksi kehadiran peserta pada semua sesi.'],
             ], own: [self::MENTOR]),
-            self::planned('students', 'mentor_students', 'Siswa yang Diampu', 'Melihat profil dan progres belajar siswa/karyawan yang diampu (FR-32).', [self::MENTOR => ['read']], $planned),
+            self::act('students', 'mentor_students', 'Siswa yang Diampu', 'Melihat profil dan progres belajar siswa/karyawan yang diampu (FR-32).', [
+                'read' => ['courses.view', [self::MENTOR]],
+            ], own: [self::MENTOR]),
             self::act('assessment', 'assignments', 'Master Tugas dan Ujian', 'Membuat tugas atau ujian untuk siswa/karyawan (FR-33).', [
                 'create' => ['assignments.manage', [self::ADMIN, self::MENTOR]],
                 'read' => ['assignments.view', [self::ADMIN, self::MENTOR]],

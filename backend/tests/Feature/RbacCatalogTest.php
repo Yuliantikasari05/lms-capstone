@@ -187,7 +187,7 @@ class RbacCatalogTest extends TestCase
         // Kurikulum dan Kursus: Data Kursus dan Kurikulum, Sesi dan Live, Kelola Diskusi dan Komentar (C R U D).
         $this->assertSame(['create' => $on, 'read' => $on, 'update' => $on, 'delete' => $on], $m['Kurikulum dan Kursus']['Data Kursus dan Kurikulum']);
         $this->assertSame(['create' => $on, 'read' => $on, 'update' => $on, 'delete' => $on], $m['Kurikulum dan Kursus']['Sesi dan Live']);
-        $this->assertSame(array_fill_keys(Catalog::COLUMNS, $unavailable), $m['Kurikulum dan Kursus']['Kelola Diskusi dan Komentar']);
+        $this->assertSame(['create' => $on, 'read' => $on, 'update' => $on, 'delete' => $on], $m['Kurikulum dan Kursus']['Kelola Diskusi dan Komentar']);
         // Gamifikasi & XP: Lihat Papan Peringkat (R), Kelola XP Pengguna (U, D), Kelola Achievement dan Misi Harian (C R U D).
         $this->assertSame(['create' => $na, 'read' => $on, 'update' => $na, 'delete' => $na], $m['Gamifikasi dan XP']['Lihat Papan Peringkat']);
         $this->assertSame(['create' => $na, 'read' => $na, 'update' => $on, 'delete' => $on], $m['Gamifikasi dan XP']['Kelola XP Pengguna']);

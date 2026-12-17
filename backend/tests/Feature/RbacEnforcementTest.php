@@ -281,6 +281,13 @@ class RbacEnforcementTest extends TestCase
             'participants.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/enrollments"]],
             'participants.delete' => [fn ($f) => ['DELETE', "$b/enrollments/{$f->enrollment->id}"]],
 
+            'discussions.create' => [fn ($f) => ['POST', "$b/courses/{$f->course->id}/discussions", ['title' => 'Diskusi Uji', 'body' => 'Isi diskusi uji.']]],
+            'discussions.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/discussions"]],
+            'discussions.update' => [fn ($f) => ['PATCH', "$b/discussions/{$f->discussion->id}", ['title' => 'Diskusi Diubah', 'body' => 'Isi diskusi diubah.']]],
+            'discussions.delete' => [fn ($f) => ['DELETE', "$b/discussions/{$f->discussion->id}"]],
+
+            'mentor_students.read' => [fn ($f) => ['GET', "$b/courses/{$f->course->id}/enrollments/{$f->student->id}/progress"]],
+
             'my_classes.read' => [fn ($f) => ['GET', "$b/siswa/courses"], fn ($f) => ['GET', "$b/siswa/courses/{$f->ownCourse->id}"]],
             'material_progress.update' => [fn ($f) => ['POST', "$b/siswa/materials/{$f->ownMaterial->id}/complete"]],
             'schedule.read' => [fn ($f) => ['GET', "$b/siswa/schedule"]],
