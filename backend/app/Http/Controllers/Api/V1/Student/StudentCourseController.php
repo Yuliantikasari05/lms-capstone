@@ -7,6 +7,7 @@ use App\Models\ClassSession;
 use App\Models\Course;
 use App\Models\Material;
 use App\Models\Role;
+use App\Services\MaterialRatingService;
 use App\Services\StudentLearningService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,8 @@ class StudentCourseController extends Controller
                     ? ($course->creator?->name ?? 'Lembaga Bimbingan')
                     : ($course->mentor?->name ?? 'Mentor'),
                 'modules_count' => $course->modules->count(),
+                'rating' => $course->ratingSummary()['average'],
+                'ratings_count' => $course->ratingSummary()['count'],
                 'materials_count' => $progress['total'],
                 'materials_done' => $progress['done'],
                 'progress' => $progress['percent'],
@@ -58,7 +61,7 @@ class StudentCourseController extends Controller
         return response()->json(['data' => $courses, 'meta' => ['total' => $courses->count()]]);
     }
 
-    public function show(Request $request, Course $course, StudentLearningService $learning): JsonResponse
+    public function show(Request $request, Course $course, StudentLearningService $learning, MaterialRatingService $ratings): JsonResponse
     {
         $student = $request->user();
         abort_unless($student->hasRole(Role::SISWA), 403, 'Halaman ini hanya untuk Siswa.');
@@ -66,7 +69,9 @@ class StudentCourseController extends Controller
 
         $course->load(['mentor', 'creator', 'modules.materials']);
         $progress = $learning->progress($student, $course);
-        $completed = $learning->completedMaterialIds($student, $course->modules->flatMap(fn ($module) => $module->materials->pluck('id')));
+        $materialIds = $course->modules->flatMap(fn ($module) => $module->materials->pluck('id'));
+        $completed = $learning->completedMaterialIds($student, $materialIds);
+        $ratingSummaries = $ratings->summaries($student, $materialIds);
 
         $modules = $course->modules->map(fn ($module) => [
             'id' => $module->id,
@@ -87,6 +92,7 @@ class StudentCourseController extends Controller
                     : null,
                 'has_file' => $material->hasFile(),
                 'external_url' => $material->external_url,
+                'rating' => $ratingSummaries[$material->id],
             ])->values(),
             'completed' => $module->materials->isNotEmpty()
                 && $module->materials->every(fn (Material $material) => isset($completed[$material->id])),

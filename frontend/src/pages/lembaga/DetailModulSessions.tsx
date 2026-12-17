@@ -18,6 +18,7 @@ import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import type { ClassSession } from '../../features/courses/types'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
+import { MaterialRatingsPanel } from '../../features/ratings/MaterialRatingsPanel'
 import { LembagaPageHeader } from './LembagaPageHeader'
 import { ResourcesTab } from './ResourcesTab'
 import { ModuleDetailHeader, type ModuleDetailTab } from './ModuleDetailHeader'
@@ -299,6 +300,14 @@ export default function DetailModulSessions() {
           </div>
         ) : activeTab === 'Diskusi' ? (
           <CourseDiscussions courseId={courseId} />
+        ) : activeTab === 'Rating' ? (
+          <div className="space-y-4">
+            <header>
+              <h2 className="text-xl font-bold text-slate-900">Rating Materi</h2>
+              <p className="mt-1 text-sm text-slate-500">Penilaian bintang dan komentar siswa untuk setiap materi program ini.</p>
+            </header>
+            <MaterialRatingsPanel courseId={courseId} />
+          </div>
         ) : activeTab === 'Semua Materi' ? (
           <ResourcesTab modules={modules.data ?? []} onChanged={modules.reload} />
         ) : (

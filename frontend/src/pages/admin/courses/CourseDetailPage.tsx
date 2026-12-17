@@ -6,9 +6,9 @@ import { Button } from '../../../components/ui/Button'
 import { Notice } from '../../../components/ui/Notice'
 import { EmptyState, ErrorState, Spinner } from '../../../components/ui/States'
 import { AssignMentorModal } from '../../../features/courses/components/AssignMentorModal'
-import { ComingSoonTab } from '../../../features/courses/components/ComingSoonTab'
 import { CourseDiscussions } from '../../../features/discussions/CourseDiscussions'
 import { CourseFormModal } from '../../../features/courses/components/CourseFormModal'
+import { ExamsTab } from '../../../features/courses/components/ExamsTab'
 import { ModulesTab } from '../../../features/courses/components/ModulesTab'
 import { ParticipantsTab } from '../../../features/courses/components/ParticipantsTab'
 import { SessionsTab } from '../../../features/courses/components/SessionsTab'
@@ -17,14 +17,16 @@ import { COURSE_STATUS_TONE, participantLabel } from '../../../features/courses/
 import { api } from '../../../lib/api'
 import { useApiData } from '../../../lib/useApiData'
 import { COURSES_PATH } from './CoursesListPage'
+import { MaterialRatingsPanel } from '../../../features/ratings/MaterialRatingsPanel'
 
-type TabKey = 'modules' | 'sessions' | 'participants' | 'discussions' | 'exams'
+type TabKey = 'modules' | 'sessions' | 'participants' | 'discussions' | 'ratings' | 'exams'
 
 const TABS: { key: TabKey; label: string; managementOnly?: boolean }[] = [
   { key: 'modules', label: 'Modul' },
   { key: 'sessions', label: 'Sesi' },
   { key: 'participants', label: 'Peserta', managementOnly: true },
   { key: 'discussions', label: 'Diskusi' },
+  { key: 'ratings', label: 'Rating' },
   { key: 'exams', label: 'Ujian' },
 ]
 
@@ -177,7 +179,8 @@ export default function CourseDetailPage() {
         {tab === 'sessions' && <SessionsTab course={data} readOnly={contentReadOnly} onChanged={course.reload} />}
         {tab === 'participants' && <ParticipantsTab course={data} readOnly={participantsReadOnly} onChanged={course.reload} />}
         {tab === 'discussions' && <CourseDiscussions courseId={data.id} />}
-        {tab === 'exams' && <ComingSoonTab title="Ujian belum tersedia" description="Review pengajuan ujian dari Mentor akan hadir di tahap penilaian." />}
+        {tab === 'ratings' && <MaterialRatingsPanel courseId={data.id} />}
+        {tab === 'exams' && <ExamsTab course={data} readOnly={preview} />}
       </div>
 
       {editing && (

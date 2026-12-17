@@ -44,6 +44,7 @@ class CourseController extends Controller
             ->withCount(['modules', 'sessions', 'activeEnrollments as participants_count'])
             // Total durasi materi untuk kartu kursus (halaman Kursus Saya Mentor).
             ->withSum('materials as materials_duration_minutes', 'duration_minutes')
+            ->withRatingSummary()
             ->when(filled($filters['q'] ?? null), function (Builder $query) use ($filters) {
                 $like = Like::contains((string) $filters['q']);
                 $query->where(fn (Builder $q) => $q

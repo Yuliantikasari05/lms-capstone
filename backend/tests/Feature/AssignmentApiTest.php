@@ -239,35 +239,57 @@ class AssignmentApiTest extends TestCase
         $this->assertNotNull($assignment->fresh()->reviewed_at);
     }
 
-    public function test_a_mentor_can_resubmit_a_rejected_exam_for_admin_review(): void
+    public function test_admin_can_reject_an_exam_and_the_mentor_can_resubmit_it_for_review(): void
     {
         $this->as($this->mentor)
             ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload(['kind' => 'exam', 'title' => 'Ujian Akhir']))
-            ->assertCreated();
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
         $assignment = Assignment::firstOrFail();
 
         $this->as($this->admin)
             ->postJson('/api/v1/assignments/'.$assignment->id.'/review', [
                 'decision' => 'reject',
-                'note' => 'Perbaiki soal.',
+                'note' => 'Perbaiki soal nomor 1.',
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'rejected');
+            ->assertJsonPath('data.status', 'rejected')
+            ->assertJsonPath('data.status_label', 'Ditolak')
+            ->assertJsonPath('data.is_active', false)
+            ->assertJsonPath('data.review_note', 'Perbaiki soal nomor 1.')
+            ->assertJsonPath('data.reviewer.name', 'Admin Uji');
 
+        $this->assertSame($this->admin->id, $assignment->fresh()->reviewed_by);
+
+        $this->as($this->admin)
+            ->getJson('/api/v1/assignments?course_id='.$this->course->id.'&kind=exam')
+            ->assertOk()
+            ->assertJsonPath('data.0.creator.name', 'Rina Kusumawati')
+            ->assertJsonPath('data.0.reviewer.name', 'Admin Uji');
+
+        $mentorNotification = $this->mentor->fresh()->notifications()->sole();
+        $this->assertSame('Ujian perlu diperbaiki: Ujian Akhir', $mentorNotification->data['title']);
+        $this->assertStringContainsString('Perbaiki soal nomor 1.', $mentorNotification->data['message']);
+
+        // Mentor memperbaiki soal lalu menyimpan: ujian diajukan ulang ke Admin.
         $this->as($this->mentor)
             ->patchJson('/api/v1/assignments/'.$assignment->id, [
                 'title' => 'Ujian Akhir',
                 'kind' => 'exam',
-                'questions' => [['type' => 'essay', 'prompt' => 'Soal yang diperbaiki.', 'points' => 100]],
+                'questions' => [['type' => 'essay', 'prompt' => 'Soal yang sudah diperbaiki.', 'points' => 100]],
             ])
             ->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.review_note', null);
 
         $fresh = $assignment->fresh();
+        $this->assertSame(Assignment::STATUS_PENDING, $fresh->status);
         $this->assertNull($fresh->reviewed_by);
         $this->assertNull($fresh->reviewed_at);
+
         $this->assertSame(2, $this->admin->fresh()->notifications()->count());
+        $this->assertSame('Ujian menunggu review: Ujian Akhir', $this->admin->fresh()->notifications()->latest()->first()->data['title']);
     }
 
     public function test_validation_requires_a_title_and_at_least_one_question(): void

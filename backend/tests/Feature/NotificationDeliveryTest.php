@@ -140,7 +140,7 @@ class NotificationDeliveryTest extends TestCase
         $notification = $this->admin->fresh()->notifications()->sole();
         $this->assertSame('assessment', $notification->data['category']);
         $this->assertSame('Ujian menunggu review: Ujian Uji', $notification->data['title']);
-        $this->assertSame('/admin/courses', $notification->data['href']);
+        $this->assertSame("/admin/courses/{$this->course->id}?tab=exams", $notification->data['href']);
         $this->assertSame(0, $this->mentor->fresh()->notifications()->count(), 'Mentor tidak menerima notifikasi pengajuannya sendiri.');
     }
 

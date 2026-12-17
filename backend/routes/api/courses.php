@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\ClassSessionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseDiscussionController;
 use App\Http\Controllers\Api\V1\CourseDiscussionReplyController;
+use App\Http\Controllers\Api\V1\CourseMaterialRatingController;
 use App\Http\Controllers\Api\V1\CourseModuleController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\MaterialController;
@@ -62,6 +63,9 @@ Route::get('sessions/{session}/meeting-link', [ClassSessionController::class, 'm
 // Absensi sesi: daftar peserta terdaftar dan penyimpanan status oleh Mentor pengampu atau Admin.
 Route::get('sessions/{session}/attendances', [SessionAttendanceController::class, 'index'])->middleware('permission:attendance.view');
 Route::put('sessions/{session}/attendances', [SessionAttendanceController::class, 'update'])->middleware('permission:attendance.manage');
+
+// Rating & komentar materi dari peserta: hanya pengelola kursus (CoursePolicy::view).
+Route::get('courses/{course}/material-ratings', [CourseMaterialRatingController::class, 'index']);
 
 // Forum diskusi kursus. Pembaca boleh membalas/menyukai; Mentor hanya mengubah/menghapus tulisannya sendiri.
 Route::get('courses/{course}/discussions', [CourseDiscussionController::class, 'index']);

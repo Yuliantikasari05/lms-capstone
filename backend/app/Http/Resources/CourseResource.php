@@ -30,6 +30,8 @@ class CourseResource extends JsonResource
             'modules_count' => $this->whenCounted('modules'),
             'sessions_count' => $this->whenCounted('sessions'),
             'participants_count' => $this->whenHas('participants_count'),
+            // Rating kursus = rata-rata semua rating materinya: {average: float|null, count: int}.
+            'rating' => $this->resource->ratingSummary(),
             // Akumulasi duration_minutes seluruh materi; 0 bila kursus belum punya materi.
             'duration_minutes' => (int) ($this->materials_duration_minutes ?? 0),
             // Harga untuk jenis yang dijual (Pelatihan, Webinar, Program Lembaga). 0 = gratis.

@@ -194,7 +194,7 @@ class DemoNotificationSeeder extends Seeder
                 'title' => 'Ujian menunggu review: Ujian Materi 3',
                 'message' => $mentorName.' mengajukan ujian untuk Dasar Pemrograman Web. Tinjau soal sebelum dapat dipakai peserta.',
                 'actor_name' => $mentorName, 'actor_role' => 'Mentor',
-                'action_label' => 'Review ujian', 'href' => '/admin/courses',
+                'action_label' => 'Review ujian', 'href' => '/admin/courses/'.($web?->id ?? '').'?tab=exams',
                 'read_at' => null, 'hours_ago' => 1,
             ],
             [

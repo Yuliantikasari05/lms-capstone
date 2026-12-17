@@ -38,6 +38,7 @@ class StudentProgramController extends Controller
             ->where('type', Course::TYPE_INSTITUTION)
             ->where('status', Course::STATUS_ACTIVE)
             ->with(['creator', 'modules.materials'])
+            ->withRatingSummary()
             ->when(filled($filters['q'] ?? null), fn ($query) => $query->where('title', 'like', '%'.$filters['q'].'%'))
             ->orderBy('title')
             ->get();
@@ -62,6 +63,8 @@ class StudentProgramController extends Controller
                 'is_enrolled' => $enrolled,
                 'has_pending_payment' => $pending !== null,
                 'modules_count' => $course->modules->count(),
+                'rating' => $course->ratingSummary()['average'],
+                'ratings_count' => $course->ratingSummary()['count'],
                 'materials_count' => $course->modules->flatMap(fn ($module) => $module->materials)->count(),
                 'duration_minutes' => (int) $course->modules->flatMap(fn ($module) => $module->materials)->sum('duration_minutes'),
                 'progress' => $enrolled ? $this->learning->progress($student, $course)['percent'] : 0,

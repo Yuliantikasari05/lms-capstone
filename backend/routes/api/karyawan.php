@@ -29,6 +29,7 @@ Route::get('karyawan/courses/{course}', [KaryawanCourseController::class, 'show'
 // Progres dan waktu belajar.
 Route::post('karyawan/materials/{material}/complete', [KaryawanProgressController::class, 'complete'])->middleware('permission:karyawan.learning.progress');
 Route::post('karyawan/materials/{material}/study', [KaryawanProgressController::class, 'study'])->middleware('permission:karyawan.learning.progress');
+Route::put('karyawan/materials/{material}/rating', [KaryawanProgressController::class, 'rate'])->middleware('permission:karyawan.learning.progress');
 
 // Kehadiran sesi pelatihan/webinar.
 Route::post('karyawan/sessions/{session}/join', [KaryawanProgressController::class, 'join'])->middleware('permission:karyawan.sessions.join');

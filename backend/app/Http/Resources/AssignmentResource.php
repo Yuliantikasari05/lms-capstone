@@ -34,6 +34,14 @@ class AssignmentResource extends JsonResource
             'allow_late' => $this->allow_late,
             'late_penalty' => $this->late_penalty,
             'xp_points' => $this->xp_points,
+            'created_by' => $this->created_by,
+            'creator' => $this->whenLoaded('creator', fn () => $this->creator
+                ? ['id' => $this->creator->id, 'name' => $this->creator->name]
+                : null),
+            'reviewed_by' => $this->reviewed_by,
+            'reviewer' => $this->whenLoaded('reviewer', fn () => $this->reviewer
+                ? ['id' => $this->reviewer->id, 'name' => $this->reviewer->name]
+                : null),
             'review_note' => $this->review_note,
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),
             'questions' => AssignmentQuestionResource::collection($this->whenLoaded('questions')),

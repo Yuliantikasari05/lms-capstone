@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight, Loader2, Search, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { buyCourse } from '../../features/payments/checkout'
@@ -44,7 +44,7 @@ function filterClass(key: Filter, active: boolean): string {
 
 /**
  * Menyesuaikan response API kursus Siswa ke bentuk yang dipakai kartu materi.
- * Ulasan belum tersedia di API, jadi rating dikosongkan (bukan angka contoh).
+ * Rating = rata-rata semua rating materi kursus (null bila belum ada).
  */
 function toCourse(course: StudentCourse): Course {
   const description = course.description ?? ''
@@ -57,7 +57,7 @@ function toCourse(course: StudentCourse): Course {
     description,
     tagline: description,
     owner: course.owner,
-    rating: null,
+    rating: course.rating,
     progress: course.materials_done > 0 || course.progress === 100 ? course.progress : null,
     source: course.source,
     publishedAt: course.published_at ?? '',
@@ -72,7 +72,9 @@ function toCourse(course: StudentCourse): Course {
 }
 
 export default function SiswaMateri() {
-  const [filter, setFilter] = useState<Filter>('all')
+  const [searchParams] = useSearchParams()
+  // ?filter=lembaga (mis. dari halaman Pembayaran) langsung membuka katalog program Lembaga.
+  const [filter, setFilter] = useState<Filter>(() => (FILTERS.some((item) => item.key === searchParams.get('filter')) ? (searchParams.get('filter') as Filter) : 'all'))
   const [query, setQuery] = useState('')
   const [buying, setBuying] = useState<number | null>(null)
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
@@ -282,7 +284,8 @@ function ProgramCard({ program, buying, onBuy }: { program: StudentProgram; buyi
           <p className="line-clamp-2 text-xs">{program.description ?? 'Program tambahan dari lembaga bimbingan.'}</p>
         </div>
         <span className="flex shrink-0 items-center gap-1 font-bold text-yellow-400">
-          <Star className="h-4 w-4 fill-current" aria-hidden />—
+          <Star className="h-4 w-4 fill-current" aria-hidden />
+          {formatRating(program.rating)}
         </span>
       </div>
 
