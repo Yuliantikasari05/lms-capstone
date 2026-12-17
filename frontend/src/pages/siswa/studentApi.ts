@@ -313,6 +313,23 @@ export async function fetchStudentSchedule(): Promise<StudentSchedule> {
   return unwrap(await api.get<{ data: StudentSchedule }>('/siswa/schedule'))
 }
 
+/** Satu sesi di riwayat absensi (GET /siswa/attendance), termasuk sesi yang sudah lewat. */
+export interface StudentAttendanceItem {
+  session_id: number
+  course_id: number
+  course_title: string | null
+  title: string
+  starts_at: string
+  time_status: 'upcoming' | 'ongoing' | 'finished'
+  status: 'hadir' | 'izin' | 'sakit' | 'alpa' | null
+  status_label: string
+  note: string | null
+}
+
+export async function fetchStudentAttendance(): Promise<StudentAttendanceItem[]> {
+  return unwrap(await api.get<{ data: StudentAttendanceItem[] }>('/siswa/attendance'))
+}
+
 export async function joinStudentSession(sessionId: number): Promise<{ meeting_url: string | null; location: string | null; mode: string; joined_at: string }> {
   return unwrap(await api.post<{ data: { meeting_url: string | null; location: string | null; mode: string; joined_at: string } }>(`/siswa/sessions/${sessionId}/join`))
 }
