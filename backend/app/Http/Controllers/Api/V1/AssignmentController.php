@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\User;
 use App\Notifications\LearningNotification;
+use App\Support\Notifications\CourseActivityNotifier;
 use App\Support\Notifications\NotificationRecipients;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,6 +86,7 @@ class AssignmentController extends Controller
         });
 
         $this->notifyReviewers($assignment, $course, $request->user());
+        $this->notifyParticipantsIfNowAvailable($assignment, false, $request->user());
 
         return (new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions'])))
             ->additional(['message' => 'Tugas berhasil dibuat.'])
@@ -104,6 +106,8 @@ class AssignmentController extends Controller
                 'errors' => ['questions' => ['Soal tidak dapat diubah karena sudah ada pengumpulan.']],
             ], 422));
         }
+
+        $wasAvailable = $assignment->isAvailableToParticipants();
 
         DB::transaction(function () use ($assignment, $data, $questions, $request) {
             $before = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
@@ -126,6 +130,8 @@ class AssignmentController extends Controller
                 AuditLog::record('assignment.updated', $assignment, ['course_id' => $assignment->course_id, 'before' => $before, 'after' => $after], $request);
             }
         });
+
+        $this->notifyParticipantsIfNowAvailable($assignment, $wasAvailable, $request->user());
 
         return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
     }
@@ -159,10 +165,13 @@ class AssignmentController extends Controller
             ], 422));
         }
 
+        $wasAvailable = $assignment->isAvailableToParticipants();
         $assignment->is_active = $validated['is_active'];
         $assignment->save();
 
         AuditLog::record('assignment.activation', $assignment, ['is_active' => $assignment->is_active], $request);
+
+        $this->notifyParticipantsIfNowAvailable($assignment, $wasAvailable, $request->user());
 
         return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
     }
@@ -191,8 +200,18 @@ class AssignmentController extends Controller
         AuditLog::record('assignment.reviewed', $assignment, ['status' => $assignment->status], $request);
 
         $this->notifyCreator($assignment, $request);
+        // Ujian disetujui = baru tersedia bagi peserta; atas nama pembuatnya (Mentor), bukan reviewer.
+        $this->notifyParticipantsIfNowAvailable($assignment, false, $assignment->creator ?? $request->user());
 
         return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
+    }
+
+    /** Peserta diberi tahu hanya saat tugas BERUBAH menjadi tersedia, agar edit biasa tidak mengirim ulang. */
+    private function notifyParticipantsIfNowAvailable(Assignment $assignment, bool $wasAvailable, User $actor): void
+    {
+        if (! $wasAvailable && $assignment->isAvailableToParticipants()) {
+            app(CourseActivityNotifier::class)->assignmentAvailable($assignment, $actor);
+        }
     }
 
     /** Ujian baru menunggu review: beri tahu pemegang izin review (Admin), bukan semua pengguna. */

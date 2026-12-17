@@ -100,6 +100,12 @@ class Assignment extends Model
         return self::STATUS_LABELS[$this->status] ?? $this->status;
     }
 
+    /** Sama dengan syarat daftar tugas peserta: sudah disetujui dan aktif. */
+    public function isAvailableToParticipants(): bool
+    {
+        return $this->status === self::STATUS_APPROVED && (bool) $this->is_active;
+    }
+
     public function auditLabel(): string
     {
         return $this->title;

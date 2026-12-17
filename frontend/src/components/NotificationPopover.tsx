@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   FileText,
+  Heart,
   MessageSquare,
   Trophy,
   Users,
@@ -29,6 +30,8 @@ const CATEGORY_STYLE: Record<NotificationCategory, { Icon: LucideIcon; color: st
   submission: { Icon: FileText, color: 'bg-blue-50 text-blue-600' },
   roster: { Icon: Users, color: 'bg-emerald-50 text-emerald-600' },
   discussion: { Icon: MessageSquare, color: 'bg-violet-50 text-violet-600' },
+  material: { Icon: BookOpen, color: 'bg-sky-50 text-sky-600' },
+  like: { Icon: Heart, color: 'bg-rose-50 text-rose-500' },
 }
 
 export function notificationStyle(category: string) {

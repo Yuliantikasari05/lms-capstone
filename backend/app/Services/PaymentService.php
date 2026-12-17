@@ -367,6 +367,20 @@ class PaymentService
                 '/mentor/courses/'.$course->id,
             ));
         }
+
+        // Program Lembaga tidak punya Mentor: pemilik program (akun Lembaga) yang diberi tahu.
+        $owner = NotificationRecipients::institutionOwner($course, 'courses.view', $buyer);
+        if ($owner !== null) {
+            $owner->notify(new LearningNotification(
+                LearningNotification::CATEGORY_ROSTER,
+                'Program terjual: '.$course->title,
+                $buyer->name.' membeli program ini ('.$payment->amountLabel().'). Pantau progres belajarnya di daftar siswa.',
+                $buyer->name,
+                'Siswa',
+                'Lihat siswa',
+                '/lembaga/students',
+            ));
+        }
     }
 
     private function institutionOf(Course $course): ?Institution

@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\CourseModule;
 use App\Models\Material;
 use App\Support\MaterialFiles;
+use App\Support\Notifications\CourseActivityNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,8 @@ class MaterialController extends Controller
             $this->files->delete($stored['file_path'] ?? null);
             throw $e;
         }
+
+        app(CourseActivityNotifier::class)->materialCreated($material, $request->user());
 
         return (new MaterialResource($material))
             ->additional(['message' => 'Materi berhasil ditambahkan.'])

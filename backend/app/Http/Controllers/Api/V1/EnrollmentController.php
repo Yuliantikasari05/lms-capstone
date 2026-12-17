@@ -10,6 +10,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Notifications\LearningNotification;
+use App\Support\Notifications\CourseLinks;
 use App\Services\StudentLearningService;
 use App\Support\Attendance\AttendanceService;
 use App\Support\Like;
@@ -190,7 +191,7 @@ class EnrollmentController extends Controller
      */
     private function notifyNewEnrollments(Course $course, EloquentCollection $enrollments, User $actor): void
     {
-        $enrollments->load('user');
+        $enrollments->load('user.roles');
         $actorRole = $actor->roles->first()?->name ?? 'Admin';
 
         $mentor = NotificationRecipients::courseMentor($course, 'courses.view', $actor);
@@ -207,8 +208,6 @@ class EnrollmentController extends Controller
                 '/mentor/courses/'.$course->id,
             ));
         }
-
-        $href = $course->allowsXp() ? '/siswa/materials' : '/karyawan/notifications';
 
         // Program Lembaga: pemilik program (akun Lembaga) yang perlu tahu pesertanya bertambah.
         $owner = NotificationRecipients::institutionOwner($course, 'courses.view', $actor);
@@ -237,7 +236,7 @@ class EnrollmentController extends Controller
                 $actor->name,
                 $actorRole,
                 'Buka materi',
-                $href,
+                CourseLinks::forUser($user, $course),
             ));
         }
     }

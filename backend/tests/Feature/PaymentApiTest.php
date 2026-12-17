@@ -200,6 +200,12 @@ class PaymentApiTest extends TestCase
         $this->assertSame(80, $transaction->institution_share_percent);
         $this->assertSame(200000, $transaction->institution_amount);
         $this->assertSame(50000, $transaction->platform_amount);
+
+        // Pemilik program (akun Lembaga) diberi tahu ada siswa yang membeli programnya.
+        $ownerNotification = $this->institution->user->fresh()->notifications()->sole();
+        $this->assertSame('roster', $ownerNotification->data['category']);
+        $this->assertSame('Program terjual: Program Premium', $ownerNotification->data['title']);
+        $this->assertSame('/lembaga/students', $ownerNotification->data['href']);
     }
 
     public function test_siswa_tidak_bisa_membeli_pelatihan_karyawan_dan_mentor_tidak_bisa_membeli(): void

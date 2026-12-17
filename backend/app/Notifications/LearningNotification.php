@@ -22,6 +22,8 @@ class LearningNotification extends Notification
     public const CATEGORY_SUBMISSION = 'submission';
     public const CATEGORY_ROSTER = 'roster';
     public const CATEGORY_DISCUSSION = 'discussion';
+    public const CATEGORY_MATERIAL = 'material';
+    public const CATEGORY_LIKE = 'like';
 
     public function __construct(
         public string $category,

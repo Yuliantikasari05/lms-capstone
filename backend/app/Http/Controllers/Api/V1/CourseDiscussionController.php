@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\CourseDiscussion;
 use App\Models\User;
+use App\Support\Notifications\CourseActivityNotifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,8 @@ class CourseDiscussionController extends Controller
             return $discussion;
         });
 
+        app(CourseActivityNotifier::class)->discussionCreated($discussion, $request->user());
+
         return (new CourseDiscussionResource($this->withUserMetrics($discussion->load('author.roles'), $request->user())))
             ->additional(['message' => 'Diskusi berhasil dibuat.'])
             ->response()
@@ -72,7 +75,11 @@ class CourseDiscussionController extends Controller
     public function like(Request $request, CourseDiscussion $discussion): CourseDiscussionResource
     {
         Gate::authorize('viewContent', $discussion->course);
-        $discussion->likes()->syncWithoutDetaching([$request->user()->id]);
+        $changes = $discussion->likes()->syncWithoutDetaching([$request->user()->id]);
+
+        if ($changes['attached'] !== []) {
+            app(CourseActivityNotifier::class)->discussionLiked($discussion, $request->user());
+        }
 
         return new CourseDiscussionResource($this->withUserMetrics($discussion->load('author.roles'), $request->user()));
     }
