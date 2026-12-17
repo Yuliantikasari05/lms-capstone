@@ -391,7 +391,7 @@ export const MENTOR_COURSES: MentorCoursePreview[] = [
 export function courseTypeLabel(type: CourseType): string {
   switch (type) {
     case 'academic':
-      return 'Kelas'
+      return 'Kelas Reguler'
     case 'training':
       return 'Pelatihan'
     case 'webinar':

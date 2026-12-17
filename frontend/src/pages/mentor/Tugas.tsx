@@ -449,8 +449,9 @@ function NewAssignmentForm({
 
     try {
       if (assignment) {
-        await updateAssignment(assignment.id, input)
-        onSaved(`Tugas "${input.title}" diperbarui.`)
+        await updateAssignment(assignment.id, Number(courseId), input)
+        const selectedCourse = courses.find((course) => course.id === Number(courseId))
+        onSaved(`Tugas "${input.title}" diperbarui${selectedCourse ? ` pada kursus "${selectedCourse.title}"` : ''}.`)
       } else {
         await createAssignment(Number(courseId), input)
         onSaved(evaluation === 'Ujian'

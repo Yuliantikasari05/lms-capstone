@@ -67,6 +67,7 @@ export interface CurriculumClass {
   id: number
   title: string
   description: string
+  courseType: Course['type']
   audience: 'Siswa' | 'Karyawan'
   students: number
   allowsXp: boolean
@@ -181,6 +182,7 @@ function toCurriculumClass(
     id: course.id,
     title: course.title,
     description: course.description ?? '',
+    courseType: course.type,
     audience: courseAudience(course.type) === 'siswa' ? 'Siswa' : 'Karyawan',
     students: course.participants_count ?? 0,
     allowsXp: course.type === 'academic' || course.type === 'institution',

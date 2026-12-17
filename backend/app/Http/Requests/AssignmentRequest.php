@@ -52,6 +52,9 @@ class AssignmentRequest extends FormRequest
             'late_penalty' => ['nullable', 'integer', 'min:0', 'max:100'],
             'xp_points' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['sometimes', 'boolean'],
+            'course_id' => $this->isUpdate()
+                ? ['sometimes', 'required', 'integer', Rule::exists('courses', 'id')->whereNull('deleted_at')]
+                : ['prohibited'],
             'course_module_id' => $this->isUpdate()
                 ? ['sometimes', 'nullable', 'integer', Rule::exists('course_modules', 'id')]
                 : ['prohibited'],
@@ -95,12 +98,19 @@ class AssignmentRequest extends FormRequest
                 }
             }
 
+            if ($this->filled('course_id')) {
+                $course = Course::query()->find($this->integer('course_id'));
+                if ($course !== null) {
+                    Gate::authorize('create', [Assignment::class, $course]);
+                }
+            }
+
             if ($this->exists('course_module_id') && $this->input('course_module_id') !== null) {
                 $module = CourseModule::query()->find($this->integer('course_module_id'));
                 $assignment = $this->route('assignment');
-                $courseId = $assignment instanceof Assignment
-                    ? $assignment->course_id
-                    : $this->route('course')?->id;
+                $courseId = $this->filled('course_id')
+                    ? $this->integer('course_id')
+                    : ($assignment instanceof Assignment ? $assignment->course_id : $this->route('course')?->id);
 
                 if ($module === null || $module->course_id !== $courseId) {
                     $validator->errors()->add('course_module_id', 'Modul harus berasal dari kursus yang sama dengan tugas.');

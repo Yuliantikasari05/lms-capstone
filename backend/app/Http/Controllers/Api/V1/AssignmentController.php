@@ -110,8 +110,20 @@ class AssignmentController extends Controller
         $wasAvailable = $assignment->isAvailableToParticipants();
 
         DB::transaction(function () use ($assignment, $data, $questions, $request) {
-            $before = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
+            $before = $assignment->only(['course_id', 'title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
+            $courseChanged = isset($data['course_id']) && (int) $data['course_id'] !== $assignment->course_id;
+
+            if ($courseChanged && $assignment->submissions()->exists()) {
+                abort(response()->json([
+                    'message' => 'Kursus tidak dapat diubah karena tugas sudah memiliki pengumpulan.',
+                    'errors' => ['course_id' => ['Kursus tidak dapat diubah karena tugas sudah memiliki pengumpulan.']],
+                ], 422));
+            }
+
             $assignment->fill($data);
+            if ($courseChanged && ! array_key_exists('course_module_id', $data)) {
+                $assignment->course_module_id = null;
+            }
 
             // Ujian yang diubah jenisnya kembali menunggu review Admin.
             if (array_key_exists('kind', $data) && $assignment->kind === Assignment::KIND_EXAM && $assignment->status === Assignment::STATUS_APPROVED) {
@@ -125,7 +137,7 @@ class AssignmentController extends Controller
                 $this->syncQuestions($assignment, $questions);
             }
 
-            $after = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
+            $after = $assignment->only(['course_id', 'title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
             if ($after !== $before) {
                 AuditLog::record('assignment.updated', $assignment, ['course_id' => $assignment->course_id, 'before' => $before, 'after' => $after], $request);
             }

@@ -317,8 +317,15 @@ export async function createAssignment(courseId: number, input: AssignmentInput)
   await api.post(`/courses/${courseId}/assignments`, assignmentBody(input))
 }
 
-export async function updateAssignment(id: number, input: AssignmentInput): Promise<void> {
-  await api.patch(`/assignments/${id}`, assignmentBody(input))
+export async function updateAssignment(id: number, courseId: number, input: AssignmentInput): Promise<void> {
+  const response = await api.patch<{ data: ApiAssignment }>(`/assignments/${id}`, {
+    ...assignmentBody(input),
+    course_id: courseId,
+  })
+
+  if (response.data.data.course_id !== courseId) {
+    throw new Error('Kursus tugas tidak berhasil diperbarui.')
+  }
 }
 
 export async function deleteAssignment(id: number): Promise<void> {
