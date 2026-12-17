@@ -1,5 +1,5 @@
 import { ArrowLeft, BookOpen, CalendarDays, ChevronLeft, ChevronRight, FileText, Loader2, MapPin, Target, Video, type LucideIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { Button } from '../../components/ui/Button'
@@ -9,8 +9,10 @@ import { useApiData } from '../../lib/useApiData'
 import { TASK_STATUS, subjectColor, subjectTextColor, timeFormat } from './shared'
 import { apiErrorMessage } from './apiErrorMessage'
 import {
+  fetchStudentAttendance,
   fetchStudentSchedule,
   joinStudentSession,
+  type StudentAttendanceItem,
   type StudentSchedule,
   type StudentScheduleAssignment,
   type StudentSession,
@@ -32,7 +34,18 @@ interface ScheduleItem {
   live?: boolean
   session?: StudentSession
   assignment?: StudentScheduleAssignment
+  /** Sesi bimbingan yang sudah lewat (dari riwayat absensi). */
+  past?: StudentAttendanceItem
 }
+
+/** Warna badge status kehadiran untuk sesi yang sudah lewat. */
+const ATTENDANCE_BADGE: Record<NonNullable<StudentAttendanceItem['status']>, string> = {
+  hadir: 'bg-emerald-200 text-emerald-700',
+  izin: 'bg-amber-50 text-amber-700',
+  sakit: 'bg-sky-50 text-sky-700',
+  alpa: 'bg-red-50 text-red-700',
+}
+const attendanceBadge = (item: StudentAttendanceItem) => (item.status ? ATTENDANCE_BADGE[item.status] : 'bg-slate-100 text-slate-600')
 
 const FILTERS: { key: Filter; label: string; Icon: LucideIcon; iconClass: string }[] = [
   { key: 'all', label: 'Semua', Icon: CalendarDays, iconClass: 'text-slate-700' },
@@ -54,8 +67,20 @@ function itemColors(item: ScheduleItem): { box: string; label: string } {
   return { box: subjectColor(item.subject), label: subjectTextColor(item.subject) }
 }
 
-/** Response API jadwal → baris jadwal yang dipakai tampilan. */
-function buildItems(data: StudentSchedule): ScheduleItem[] {
+/**
+ * Jadwal + riwayat absensi. API jadwal hanya mengirim sesi mulai hari ini, jadi sesi yang sudah lewat
+ * diambil dari riwayat absensi. Riwayat hanya pelengkap: kalau gagal dimuat, jadwal tetap tampil.
+ */
+async function loadSchedule() {
+  const [schedule, attendance] = await Promise.all([
+    fetchStudentSchedule(),
+    fetchStudentAttendance().catch(() => [] as StudentAttendanceItem[]),
+  ])
+  return { schedule, attendance }
+}
+
+/** Response API jadwal (+ sesi lampau dari riwayat absensi) → baris jadwal yang dipakai tampilan. */
+function buildItems(data: StudentSchedule, attendance: StudentAttendanceItem[]): ScheduleItem[] {
   const sessions: ScheduleItem[] = data.sessions.map((session) => ({
     id: `session-${session.id}`,
     type: 'bimbingan',
@@ -81,7 +106,21 @@ function buildItems(data: StudentSchedule): ScheduleItem[] {
     assignment,
   }))
 
-  return [...sessions, ...assignments]
+  const scheduledIds = new Set(data.sessions.map((session) => session.id))
+  const pastSessions: ScheduleItem[] = attendance
+    .filter((item) => item.time_status === 'finished' && !scheduledIds.has(item.session_id))
+    .map((item) => ({
+      id: `session-${item.session_id}`,
+      type: 'bimbingan',
+      label: 'Sesi Bimbingan',
+      title: item.course_title ?? item.title,
+      subtitle: item.title,
+      subject: item.course_title ?? 'Sesi',
+      start: item.starts_at,
+      past: item,
+    }))
+
+  return [...pastSessions, ...sessions, ...assignments]
 }
 
 const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
@@ -90,18 +129,32 @@ const weekdayFormat = new Intl.DateTimeFormat('id-ID', { weekday: 'long' })
 const dayMonthFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' })
 const monthFormat = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' })
 
-type Selected = { kind: 'session'; session: StudentSession } | { kind: 'assignment'; assignment: StudentScheduleAssignment } | null
+type Selected =
+  | { kind: 'session'; session: StudentSession }
+  | { kind: 'assignment'; assignment: StudentScheduleAssignment }
+  | { kind: 'past'; attendance: StudentAttendanceItem }
+  | null
+
+function selectionOf(item: ScheduleItem): Selected {
+  if (item.session) return { kind: 'session', session: item.session }
+  if (item.assignment) return { kind: 'assignment', assignment: item.assignment }
+  if (item.past) return { kind: 'past', attendance: item.past }
+  return null
+}
 
 export default function SiswaJadwal() {
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState<Selected>(null)
-  const schedule = useApiData(fetchStudentSchedule, [])
+  const schedule = useApiData(loadSchedule, [])
 
-  const items = useMemo(() => (schedule.data ? buildItems(schedule.data) : []), [schedule.data])
+  const items = useMemo(() => (schedule.data ? buildItems(schedule.data.schedule, schedule.data.attendance) : []), [schedule.data])
   const today = new Date()
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+  // Tanggal yang diklik di kalender; awalnya hari ini.
+  const [selectedDay, setSelectedDay] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()))
+  const isTodaySelected = dayKey(selectedDay) === dayKey(today)
   const visible = items.filter((item) => filter === 'all' || item.type === filter).sort((a, b) => a.start.localeCompare(b.start))
-  const todayItems = visible.filter((item) => dayKey(new Date(item.start)) === dayKey(today))
+  const dayItems = visible.filter((item) => dayKey(new Date(item.start)) === dayKey(selectedDay))
   const upcomingItems = visible.filter((item) => new Date(item.start) >= tomorrow)
 
   return (
@@ -141,17 +194,28 @@ export default function SiswaJadwal() {
               })}
             </div>
 
-            <h2 className="mt-6 flex flex-wrap gap-x-6 text-lg">
-              <span className="font-semibold text-slate-900">Jadwal Hari Ini</span>
-              <span className="text-blue-600">{fullDateFormat.format(today)}</span>
-            </h2>
-            <ScheduleList items={todayItems} upcoming={false} onSelect={setSelected} />
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <h2 className="flex flex-wrap gap-x-6 text-lg" aria-live="polite">
+                <span className="font-semibold text-slate-900">{isTodaySelected ? 'Jadwal Hari Ini' : 'Jadwal Tanggal'}</span>
+                <span className="text-blue-600">{fullDateFormat.format(selectedDay)}</span>
+              </h2>
+              {!isTodaySelected && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDay(new Date(today.getFullYear(), today.getMonth(), today.getDate()))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 hover:border-slate-400"
+                >
+                  Kembali ke hari ini
+                </button>
+              )}
+            </div>
+            <ScheduleList items={dayItems} upcoming={false} onSelect={setSelected} />
 
             <h2 className="mt-8 text-lg font-semibold text-slate-900">Jadwal Mendatang</h2>
             <ScheduleList items={upcomingItems} upcoming onSelect={setSelected} />
           </div>
 
-          <Calendar today={today} items={items} />
+          <Calendar today={today} items={items} selectedDay={selectedDay} onSelectDay={setSelectedDay} />
         </div>
       )}
 
@@ -216,10 +280,11 @@ function ScheduleRow({ item, upcoming, onSelect }: { item: ScheduleItem; upcomin
         <p className="text-xs text-slate-600">{item.subtitle}</p>
       </div>
 
-      {status || item.live ? (
+      {status || item.live || item.past ? (
         <div className="col-start-[-2] justify-self-start md:col-start-auto md:justify-self-center">
           {status && <span className={`rounded-lg px-3 py-1.5 ${status.badge}`}>{status.label}</span>}
           {item.live && <span className="rounded-lg bg-emerald-200 px-9 py-1.5 text-lg text-emerald-600">LIVE</span>}
+          {item.past && <span className={`rounded-lg px-3 py-1.5 ${attendanceBadge(item.past)}`}>{item.past.status_label}</span>}
         </div>
       ) : (
         // Materi tidak punya badge; sel kosong menjaga posisi kolom di layar lebar.
@@ -228,7 +293,7 @@ function ScheduleRow({ item, upcoming, onSelect }: { item: ScheduleItem; upcomin
 
       <button
         type="button"
-        onClick={() => onSelect(item.session ? { kind: 'session', session: item.session } : item.assignment ? { kind: 'assignment', assignment: item.assignment } : null)}
+        onClick={() => onSelect(selectionOf(item))}
         className="col-start-[-2] flex w-28 items-center justify-between justify-self-start rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 hover:border-slate-400 md:col-start-auto md:justify-self-end"
       >
         Lihat Detail
@@ -238,9 +303,27 @@ function ScheduleRow({ item, upcoming, onSelect }: { item: ScheduleItem; upcomin
   )
 }
 
-/** Kalender bulanan (Senin di kolom pertama) dengan titik warna untuk hari yang punya jadwal. */
-function Calendar({ today, items }: { today: Date; items: ScheduleItem[] }) {
+/**
+ * Kalender bulanan (Senin di kolom pertama) dengan titik warna untuk hari yang punya jadwal.
+ * Setiap tanggal bisa diklik untuk melihat jadwal hari itu, termasuk yang sudah lewat.
+ */
+function Calendar({
+  today,
+  items,
+  selectedDay,
+  onSelectDay,
+}: {
+  today: Date
+  items: ScheduleItem[]
+  selectedDay: Date
+  onSelectDay: (date: Date) => void
+}) {
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
+
+  // Kalender ikut pindah ke bulan tanggal terpilih (mis. klik tanggal abu-abu bulan lain, atau "Kembali ke hari ini").
+  useEffect(() => {
+    setMonth(new Date(selectedDay.getFullYear(), selectedDay.getMonth(), 1))
+  }, [selectedDay])
 
   const year = month.getFullYear()
   const monthIndex = month.getMonth()
@@ -281,21 +364,35 @@ function Calendar({ today, items }: { today: Date; items: ScheduleItem[] }) {
         {cells.map((date) => {
           const inMonth = date.getMonth() === monthIndex
           const isToday = dayKey(date) === dayKey(today)
+          const isSelected = dayKey(date) === dayKey(selectedDay)
           const types = typesByDay.get(dayKey(date))
           return (
-            <div key={date.toISOString()} className="flex flex-col items-center">
+            <button
+              key={date.toISOString()}
+              type="button"
+              onClick={() => onSelectDay(date)}
+              aria-pressed={isSelected}
+              aria-current={isToday ? 'date' : undefined}
+              aria-label={`${fullDateFormat.format(date)}${types ? `, ada jadwal` : ''}`}
+              className="group flex flex-col items-center rounded-full focus:outline-none"
+            >
               <span
-                className={`flex h-11 w-11 items-center justify-center rounded-full ${
-                  isToday ? 'bg-blue-600 text-white' : inMonth ? 'text-slate-900' : 'text-slate-300'
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-blue-400 ${
+                  isToday
+                    ? 'bg-blue-600 text-white'
+                    : isSelected
+                      ? 'bg-blue-100 font-semibold text-blue-700 ring-2 ring-blue-600'
+                      : inMonth
+                        ? 'text-slate-900 group-hover:bg-slate-100'
+                        : 'text-slate-300 group-hover:bg-slate-50'
                 }`}
-                aria-current={isToday ? 'date' : undefined}
               >
                 {date.getDate()}
               </span>
               <span className="-mt-1 flex h-2 gap-1">
                 {types && [...types].map((type) => <span key={type} className={`h-2 w-2 rounded-full ${TYPE_STYLE[type].dot}`} />)}
               </span>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -320,6 +417,7 @@ function ScheduleDialog({ selected, onClose, onJoined }: { selected: NonNullable
 
   const session = selected.kind === 'session' ? selected.session : null
   const assignment = selected.kind === 'assignment' ? selected.assignment : null
+  const past = selected.kind === 'past' ? selected.attendance : null
 
   const join = async () => {
     if (!session) return
@@ -341,8 +439,10 @@ function ScheduleDialog({ selected, onClose, onJoined }: { selected: NonNullable
   return (
     <Modal
       open
-      title={session ? session.title : assignment?.title ?? 'Detail'}
-      description={session ? `${session.course_title ?? ''} · ${session.mentor_name ?? ''}` : assignment?.kind_label}
+      title={session ? session.title : assignment?.title ?? past?.title ?? 'Detail'}
+      description={
+        session ? `${session.course_title ?? ''} · ${session.mentor_name ?? ''}` : assignment ? assignment.kind_label : past?.course_title ?? undefined
+      }
       onClose={onClose}
       size="md"
       footer={
@@ -385,6 +485,21 @@ function ScheduleDialog({ selected, onClose, onJoined }: { selected: NonNullable
           <p>Tenggat: {formatDate(assignment.due_at)} · {timeFormat.format(new Date(assignment.due_at))}</p>
           <p>Status: {TASK_STATUS[assignment.submission.status].label}</p>
           {assignment.submission.score !== null && <p>Nilai: {assignment.submission.score}</p>}
+        </div>
+      )}
+
+      {past && (
+        <div className="space-y-3 text-sm text-slate-700">
+          <p className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-slate-400" aria-hidden />
+            {formatDate(past.starts_at)} · {timeFormat.format(new Date(past.starts_at))}
+          </p>
+          <p className="flex items-center gap-2">
+            Kehadiran:
+            <span className={`rounded-lg px-2.5 py-1 text-xs ${attendanceBadge(past)}`}>{past.status_label}</span>
+          </p>
+          {past.note && <p>Catatan mentor: {past.note}</p>}
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">Sesi ini sudah selesai.</p>
         </div>
       )}
 
