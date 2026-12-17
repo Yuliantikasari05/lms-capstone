@@ -176,7 +176,7 @@ function TitleBar({ backTo, title }: { backTo: string; title: string }) {
  * Isi materi sesuai jenisnya: video diputar, PDF/Word/teks ditampilkan, tautan YouTube dan Google Docs/Drive disematkan.
  * Selebihnya (PowerPoint, Excel, .doc lama, situs lain) memakai tombol unduh atau buka di tab baru.
  */
-function MaterialContent({ material }: { material: StudentMaterial }) {
+export function MaterialContent({ material }: { material: StudentMaterial }) {
   const fileUrl = material.has_file ? studentMaterialFileUrl(material.id) : null
   const link = safeUrl(material.external_url)
   const youtube = link ? youtubeEmbedUrl(link) : null
