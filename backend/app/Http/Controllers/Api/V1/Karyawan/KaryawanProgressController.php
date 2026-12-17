@@ -7,15 +7,17 @@ use App\Models\ClassSession;
 use App\Models\Course;
 use App\Models\Material;
 use App\Models\MaterialCompletion;
+use App\Models\MaterialRating;
 use App\Models\Role;
 use App\Models\SessionAttendance;
 use App\Models\User;
+use App\Services\MaterialRatingService;
 use App\Services\StudentLearningService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Progres belajar Karyawan: tandai materi selesai, catat waktu belajar, dan bergabung ke sesi.
+ * Progres belajar Karyawan: tandai materi selesai, beri rating materi, catat waktu belajar, dan bergabung ke sesi.
  * XP hanya untuk Siswa (blueprint), jadi penyelesaian materi Karyawan tidak memberi XP.
  */
 class KaryawanProgressController extends Controller
@@ -40,6 +42,23 @@ class KaryawanProgressController extends Controller
                 'progress' => $this->learning->progress($user, $course)['percent'],
             ],
             'message' => 'Materi ditandai selesai.',
+        ]);
+    }
+
+    /** Rating bintang 1–5 (komentar opsional) untuk materi yang sudah diselesaikan; mengirim ulang = mengubah. */
+    public function rate(Request $request, Material $material, MaterialRatingService $ratings): JsonResponse
+    {
+        $user = $this->participant($request);
+        $this->courseOf($user, $material);
+
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'min:'.MaterialRating::MIN, 'max:'.MaterialRating::MAX],
+            'comment' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return response()->json([
+            'data' => $ratings->rate($user, $material, (int) $data['rating'], $data['comment'] ?? null),
+            'message' => 'Terima kasih, rating Anda tersimpan.',
         ]);
     }
 

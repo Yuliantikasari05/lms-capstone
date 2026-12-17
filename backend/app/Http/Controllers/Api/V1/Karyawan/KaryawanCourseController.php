@@ -10,6 +10,7 @@ use App\Models\Enrollment;
 use App\Models\Material;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\MaterialRatingService;
 use App\Services\StudentLearningService;
 use App\Support\Certificates\CertificateEligibility;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,6 +31,7 @@ class KaryawanCourseController extends Controller
     public function __construct(
         private readonly StudentLearningService $learning,
         private readonly CertificateEligibility $eligibility,
+        private readonly MaterialRatingService $ratings,
     ) {
     }
 
@@ -86,6 +88,7 @@ class KaryawanCourseController extends Controller
         $completed = $enrolled
             ? $this->learning->completedMaterialIds($user, $course->modules->flatMap(fn ($module) => $module->materials->pluck('id')))
             : [];
+        $ratingSummaries = $this->ratings->summaries($enrolled ? $user : null, $course->modules->flatMap(fn ($module) => $module->materials->pluck('id')));
         $certificate = Certificate::query()->where('user_id', $user->id)->where('course_id', $course->id)->first();
 
         return response()->json(['data' => [
@@ -100,6 +103,8 @@ class KaryawanCourseController extends Controller
             'price_label' => $course->priceLabel(),
             'is_free' => $course->isFree(),
             'is_enrolled' => $enrolled,
+            'rating' => $course->ratingSummary()['average'],
+            'ratings_count' => $course->ratingSummary()['count'],
             'progress' => $progress['percent'],
             'materials_done' => $progress['done'],
             'materials_total' => $progress['total'],
@@ -129,6 +134,7 @@ class KaryawanCourseController extends Controller
                     'has_file' => $material->hasFile(),
                     'external_url' => $enrolled ? $material->external_url : null,
                     'completed' => isset($completed[$material->id]),
+                    'rating' => $ratingSummaries[$material->id],
                 ])->values(),
             ])->values(),
             'sessions' => $course->sessions
@@ -165,7 +171,8 @@ class KaryawanCourseController extends Controller
             ->whereIn('type', [Course::TYPE_TRAINING, Course::TYPE_WEBINAR])
             ->where('status', Course::STATUS_ACTIVE)
             ->with(['mentor', 'modules.materials', 'sessions'])
-            ->withSum('materials as materials_duration_minutes', 'duration_minutes');
+            ->withSum('materials as materials_duration_minutes', 'duration_minutes')
+            ->withRatingSummary();
     }
 
     /** Daftar katalog dan daftar pelatihan yang diikuti memakai bentuk respons yang sama. */
@@ -211,6 +218,8 @@ class KaryawanCourseController extends Controller
             'price_label' => $course->priceLabel(),
             'is_free' => $course->isFree(),
             'modules_count' => $course->modules->count(),
+            'rating' => $course->ratingSummary()['average'],
+            'ratings_count' => $course->ratingSummary()['count'],
             'materials_done' => $progress['done'],
             'duration_minutes' => (int) ($course->materials_duration_minutes ?? 0),
             'is_enrolled' => $enrolled,

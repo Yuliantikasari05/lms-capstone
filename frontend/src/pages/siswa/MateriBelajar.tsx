@@ -1,10 +1,11 @@
 import { ArrowLeft, Check, CircleCheck, Download, ExternalLink, FileX, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { MaterialRatingDialog, RateMaterialButton, RatingSummaryText } from '../../components/MaterialRating'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { useApiData } from '../../lib/useApiData'
 import { MATERIAL_ICON, learnPath, materialMeta } from './shared'
-import { completeMaterial, fetchMaterialFile, fetchMaterialFileType, fetchStudentCourse, recordStudyMinute, studentMaterialFileUrl, type StudentMaterial } from './studentApi'
+import { completeMaterial, fetchMaterialFile, rateMaterial, fetchMaterialFileType, fetchStudentCourse, recordStudyMinute, studentMaterialFileUrl, type StudentMaterial } from './studentApi'
 
 /** Konten Materi (/siswa/materials/:courseId/learn/:materialId?): isi materi di kiri, daftar materi kursus di kanan. */
 export default function SiswaMateriBelajar() {
@@ -12,6 +13,8 @@ export default function SiswaMateriBelajar() {
   const detail = useApiData(() => fetchStudentCourse(courseId), [courseId])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Pop-up rating: dibuka otomatis setelah "Tandai Selesai" (justCompleted) atau dari tombol "Beri rating".
+  const [rating, setRating] = useState<{ materialId: number; justCompleted: boolean } | null>(null)
 
   const course = detail.data
   const materials = course?.modules.flatMap((module) => module.materials) ?? []
@@ -21,6 +24,7 @@ export default function SiswaMateriBelajar() {
     materials.find((material) => !material.completed) ??
     materials[0]
   const activeId = active?.id
+  const ratingTarget = rating ? materials.find((material) => material.id === rating.materialId) : undefined
 
   useEffect(() => setNotice(null), [activeId])
 
@@ -39,12 +43,20 @@ export default function SiswaMateriBelajar() {
     try {
       const result = await completeMaterial(material.id)
       setNotice(result.xp_awarded > 0 ? `Materi selesai. Anda mendapat ${result.xp_awarded} XP.` : 'Materi selesai.')
+      setRating({ materialId: material.id, justCompleted: true })
       detail.reload()
     } catch {
       setNotice('Progres gagal disimpan. Coba lagi.')
     } finally {
       setBusy(false)
     }
+  }
+
+  const submitRating = async (materialId: number, stars: number, comment: string | null) => {
+    await rateMaterial(materialId, stars, comment)
+    setRating(null)
+    setNotice('Terima kasih, rating Anda tersimpan.')
+    detail.reload()
   }
 
   const backTo = `/siswa/materials/${courseId}`
@@ -84,15 +96,25 @@ export default function SiswaMateriBelajar() {
                 <div className="min-w-0">
                   <h2 className="text-3xl font-semibold text-slate-900">{active.title}</h2>
                   {active.description && <p className="mt-2 text-lg text-slate-700">{active.description}</p>}
-                  <p className="mt-2 text-xs text-slate-500">
-                    {materialMeta(active)} · {active.xp_points} XP
+                  <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+                    <span>
+                      {materialMeta(active)} · {active.xp_points} XP ·
+                    </span>
+                    <RatingSummaryText summary={active.rating} />
                   </p>
                 </div>
                 {active.completed ? (
-                  <span className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 font-semibold text-emerald-700">
-                    <CircleCheck className="h-5 w-5" aria-hidden />
-                    Sudah Selesai
-                  </span>
+                  <div className="flex flex-col items-stretch gap-2">
+                    <span className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 font-semibold text-emerald-700">
+                      <CircleCheck className="h-5 w-5" aria-hidden />
+                      Sudah Selesai
+                    </span>
+                    <RateMaterialButton
+                      summary={active.rating}
+                      onClick={() => setRating({ materialId: active.id, justCompleted: false })}
+                      className="justify-center px-4 py-2 text-sm"
+                    />
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -146,6 +168,7 @@ export default function SiswaMateriBelajar() {
                       >
                         <Icon className="h-5 w-5 shrink-0" strokeWidth={1.5} aria-hidden />
                         <span className="min-w-0 flex-1">{material.title}</span>
+                        <RatingSummaryText summary={material.rating} compact />
                         {material.completed && <CircleCheck className="h-4 w-4 shrink-0 text-emerald-500" aria-label="Selesai" />}
                       </Link>
                     </li>
@@ -156,6 +179,17 @@ export default function SiswaMateriBelajar() {
           ))}
         </aside>
       </div>
+
+      {ratingTarget && (
+        <MaterialRatingDialog
+          open
+          materialTitle={ratingTarget.title}
+          summary={ratingTarget.rating}
+          justCompleted={rating?.justCompleted}
+          onSubmit={(stars, comment) => submitRating(ratingTarget.id, stars, comment)}
+          onClose={() => setRating(null)}
+        />
+      )}
     </>
   )
 }

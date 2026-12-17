@@ -26,6 +26,8 @@ export interface Course {
   modules_count?: number
   sessions_count?: number
   participants_count?: number
+  /** Rating kursus = rata-rata semua rating materinya (null bila belum ada). */
+  rating?: { average: number | null; count: number }
   /** Akumulasi durasi seluruh materi (menit). */
   duration_minutes?: number
   /** Harga jual (Pelatihan, Webinar, Program Lembaga). 0 = gratis. */

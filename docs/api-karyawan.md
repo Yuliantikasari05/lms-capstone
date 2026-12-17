@@ -28,11 +28,13 @@ GET  /api/v1/karyawan/courses/{course}
   ada endpoint yang membuka materi tanpa pembayaran. Enrollment sumber `purchase` dibuat otomatis
   saat pembayaran lunas. Detail: `docs/api-pembayaran.md`.
 - Detail menyembunyikan tautan materi sebelum kursus dibeli.
+- Setiap materi pada detail membawa `rating`: `average`, `count` (semua peserta), `mine`, `my_comment` (milik sendiri; `null` bila belum membeli).
 
 ## Progres, sesi, dan tugas
 
 ```http
 POST /api/v1/karyawan/materials/{material}/complete
+PUT  /api/v1/karyawan/materials/{material}/rating      body: { "rating": 1-5, "comment": "opsional, maks. 500" }
 POST /api/v1/karyawan/materials/{material}/study       body: { "minutes": 15 }
 POST /api/v1/karyawan/sessions/{session}/join
 GET  /api/v1/karyawan/assignments

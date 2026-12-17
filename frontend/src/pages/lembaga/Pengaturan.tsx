@@ -93,7 +93,7 @@ export default function LembagaPengaturan() {
 function InstructorProfile({ user, profile }: { user: InstitutionProfileData; profile: LembagaProfile }) {
   const instructorStats = [
     { value: user.completedClasses, label: 'Kelas Selesai', color: 'text-blue-700' },
-    { value: user.rating ?? '—', label: 'Rating', color: 'text-emerald-700' },
+    { value: user.rating === null ? '—' : user.rating.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), label: 'Rating', color: 'text-emerald-700' },
     { value: user.teachingHours ?? '—', label: 'Jam Mengajar', color: 'text-amber-700' },
     { value: user.certificatesReleased, label: 'Sertifikat Dirilis', color: 'text-blue-700' },
   ]
@@ -131,7 +131,7 @@ function InstructorProfile({ user, profile }: { user: InstitutionProfileData; pr
         <div className="grid gap-3 sm:grid-cols-3">
           <PrimaryMetric icon={<Users className="h-5 w-5" aria-hidden />} label="Total Siswa" value={String(user.totalStudents)} tone="blue" />
           <PrimaryMetric icon={<BookOpen className="h-5 w-5" aria-hidden />} label="Total Kelas" value={String(user.totalClasses)} tone="green" />
-          <PrimaryMetric icon={<Star className="h-5 w-5" aria-hidden />} label="Rating Rata-rata" value={user.rating === null ? '—' : `${user.rating}/5`} tone="amber" />
+          <PrimaryMetric icon={<Star className="h-5 w-5" aria-hidden />} label="Rating Rata-rata" value={user.rating === null ? '—' : `${user.rating.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/5`} tone="amber" />
         </div>
 
         <div className="border-t border-slate-100 pt-5">

@@ -43,6 +43,7 @@ Siswa yang enroll-nya nonaktif tidak melihat kursus tersebut dan mendapat 403 sa
 | GET | `/siswa/courses` | Kursus yang diikuti beserta progres, XP, dan menit belajar bulan ini. |
 | GET | `/siswa/courses/{course}` | Detail kursus: modul, materi, status selesai, dan tautan berkas. 403 bila bukan peserta aktif. |
 | POST | `/siswa/materials/{material}/complete` | Menandai materi selesai dan memberi XP (idempoten). |
+| PUT | `/siswa/materials/{material}/rating` | Rating materi yang sudah selesai: `rating` (1–5, wajib), `comment?` (maks. 500). Mengirim ulang = mengubah. Response: `average`, `count`, `mine`, `my_comment`; ringkasan yang sama ada di `rating` tiap materi pada `GET /siswa/courses/{course}`. Materi belum selesai → 422. |
 | POST | `/siswa/materials/{material}/study` | Heartbeat menit belajar. Tanpa body; menambah 1 menit (ditolak bila <60 detik sejak sinyal terakhir). |
 | GET | `/siswa/assignments` | Tugas/kuis/ujian yang tersedia beserta status pengumpulan sendiri. |
 | GET | `/siswa/assignments/{assignment}` | Detail tugas + soal (tanpa kunci jawaban) + jawaban yang sudah dikirim. |

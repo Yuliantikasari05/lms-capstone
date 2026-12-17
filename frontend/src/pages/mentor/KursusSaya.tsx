@@ -104,9 +104,12 @@ function CourseCard({
               <Clock3 className="h-4 w-4" aria-hidden />
               {durationHours} jam
             </span>
-            <span className="flex items-center gap-1 text-amber-600" title="Rating belum tersedia">
+            <span
+              className="flex items-center gap-1 text-amber-600"
+              title={course.rating === null ? 'Belum ada rating materi' : `Rata-rata dari ${course.ratingsCount} rating materi`}
+            >
               <Star className="h-4 w-4 fill-current" aria-hidden />
-              —
+              {course.rating === null ? '—' : course.rating.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </span>
           </div>
 

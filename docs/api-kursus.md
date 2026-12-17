@@ -121,6 +121,7 @@ Satu forum per kursus, terbuka untuk semua yang boleh melihat isi kursus (pesert
 | Metode | Path | Keterangan |
 |---|---|---|
 | GET | `/courses/{id}/discussions` | Daftar topik terbaru (`per_page` 20, maks 50) beserta `replies_count`, `likes_count`, `is_liked`, `views`, `is_own`, `can_update`, `can_delete` |
+| GET | `/courses/{id}/material-ratings` | Rating & komentar materi dari peserta (aturan 17 Des 2026). Hanya pengelola kursus (`CoursePolicy::view`): Admin semua kursus, Mentor kursus yang diampu, Lembaga programnya sendiri; Siswa/Karyawan 403. Berisi `summary` (`average`, `count`, `comments`, `raters`, `materials_total`, `materials_rated`, `distribution` 5→1), `materials[]` (rata-rata & jumlah per materi), dan `ratings[]` (bintang, komentar, materi, nama & role peserta, tanggal). |
 | POST | `/courses/{id}/discussions` | `title` (maks 150), `body` (maks 5000) |
 | GET | `/discussions/{id}` | Detail topik + seluruh balasan (termasuk `parent_reply_id`, `likes_count`, `is_liked`); menambah penghitung `views` |
 | PUT | `/discussions/{id}/like` | Menyukai topik (idempoten) |

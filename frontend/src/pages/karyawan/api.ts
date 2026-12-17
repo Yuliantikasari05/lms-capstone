@@ -1,3 +1,4 @@
+import type { MaterialRatingSummary } from '../../components/MaterialRating'
 import { api } from '../../lib/api'
 
 /*
@@ -25,6 +26,9 @@ export interface KaryawanCourseCard {
   price_label: string
   is_free: boolean
   modules_count: number
+  /** Rata-rata semua rating materi (null bila belum ada). */
+  rating: number | null
+  ratings_count: number
   materials_done: number
   duration_minutes: number
   is_enrolled: boolean
@@ -46,6 +50,8 @@ export interface KaryawanMaterial {
   has_file: boolean
   external_url: string | null
   completed: boolean
+  /** Rata-rata & jumlah rating semua peserta, plus rating milik sendiri. */
+  rating?: MaterialRatingSummary
 }
 
 export interface KaryawanModule {
@@ -91,6 +97,8 @@ export interface KaryawanCourseDetail {
   price_label: string
   is_free: boolean
   is_enrolled: boolean
+  rating: number | null
+  ratings_count: number
   progress: number
   materials_done: number
   materials_total: number
@@ -209,6 +217,11 @@ export async function fetchKaryawanCourse(courseId: string | number): Promise<Ka
 
 export async function completeKaryawanMaterial(materialId: number): Promise<{ completed: boolean; progress: number }> {
   return unwrap(await api.post<{ data: { completed: boolean; progress: number } }>(`/karyawan/materials/${materialId}/complete`))
+}
+
+/** Rating bintang 1–5 untuk materi yang sudah selesai; mengirim ulang = mengubah. */
+export async function rateKaryawanMaterial(materialId: number, rating: number, comment: string | null): Promise<MaterialRatingSummary> {
+  return unwrap(await api.put<{ data: MaterialRatingSummary }>(`/karyawan/materials/${materialId}/rating`, { rating, comment }))
 }
 
 /** Sinyal waktu belajar (dipanggil sekali per menit selama materi terbuka). */

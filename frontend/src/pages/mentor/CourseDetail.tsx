@@ -12,7 +12,6 @@ import {
   Link2,
   Play,
   Star,
-  ThumbsUp,
   Video,
   Zap,
 } from 'lucide-react'
@@ -23,7 +22,7 @@ import type { Course, CourseModule } from '../../features/courses/types'
 import { api, toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
-import type { CourseActivityPreview, CourseMaterialPreview, CourseModulePreview, CourseReviewPreview, MentorCoursePreview } from './courseData'
+import type { CourseActivityPreview, CourseMaterialPreview, CourseModulePreview, MentorCoursePreview } from './courseData'
 import { fetchAssignmentDetail } from './assignmentApi'
 import { googleDriveEmbedUrl, isDirectVideoUrl, videoEmbedUrl } from './materialPreview'
 import {
@@ -36,13 +35,14 @@ import {
   moduleXpTotal,
 } from './courseData'
 import { toCoursePreview } from './courseApi'
+import { MaterialRatingsPanel } from '../../features/ratings/MaterialRatingsPanel'
 
 type DetailTab = 'curriculum' | 'discussions' | 'reviews' | 'modules'
 
 const TABS: { key: DetailTab; label: string }[] = [
   { key: 'curriculum', label: 'Kurikulum' },
   { key: 'discussions', label: 'Diskusi' },
-  { key: 'reviews', label: 'Ulasan siswa' },
+  { key: 'reviews', label: 'Rating materi' },
   { key: 'modules', label: 'Modul' },
 ]
 
@@ -602,60 +602,6 @@ function ActivityRows({
   )
 }
 
-function ReviewsTab({ reviews }: { reviews: CourseReviewPreview[] }) {
-  const [likedReviews, setLikedReviews] = useState<number[]>([])
-  const [likeCounts, setLikeCounts] = useState(() => Object.fromEntries(reviews.map((review) => [review.id, review.likes])))
-
-  if (reviews.length === 0) {
-    return <EmptyState title="Belum ada ulasan siswa" description="Ulasan kursus akan tampil di sini setelah siswa mengirimkan ulasan." />
-  }
-
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <header className="border-b border-slate-100 p-4">
-        <h2 className="font-semibold text-slate-900">Ulasan siswa</h2>
-        <p className="mt-1 text-xs text-slate-500">Baca masukan siswa dan beri apresiasi pada ulasan yang membantu.</p>
-      </header>
-      <ul className="divide-y divide-slate-100">
-        {reviews.map((review) => {
-          const liked = likedReviews.includes(review.id)
-          return (
-            <li key={review.id} className="p-4 sm:p-5">
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">
-                  {review.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-800">{review.name}</p>
-                    <span className="text-xs text-slate-500">{review.date}</span>
-                  </div>
-                  <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-600">
-                    <Star className="h-3.5 w-3.5 fill-current" aria-hidden />{review.rating}/5
-                  </p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">{review.message}</p>
-                  <button
-                    type="button"
-                    aria-pressed={liked}
-                    onClick={() => {
-                      setLikedReviews((current) => liked ? current.filter((id) => id !== review.id) : [...current, review.id])
-                      setLikeCounts((current) => ({ ...current, [review.id]: (current[review.id] ?? 0) + (liked ? -1 : 1) }))
-                    }}
-                    className={`mt-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${liked ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:bg-slate-100'}`}
-                  >
-                    <ThumbsUp className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} aria-hidden />
-                    Suka · {likeCounts[review.id] ?? review.likes}
-                  </button>
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-}
-
 function ModulesTab({
   modules,
   onSelectMaterial,
@@ -821,7 +767,7 @@ export default function MentorCourseDetail() {
   }
 
   const xpBreakdown = courseXpBreakdown(course)
-  const visibleTabs = TABS.filter((item) => item.key !== 'reviews' || (course.reviews?.length ?? 0) > 0)
+  const visibleTabs = TABS
 
   return (
     <div className="space-y-5">
@@ -835,7 +781,7 @@ export default function MentorCourseDetail() {
         <p className="mt-2 max-w-3xl text-sm text-white/80 sm:text-base">{course.description}</p>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm">
           <span className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-xs font-bold">{course.modules.length}</span>{course.modules.length} modul</span>
-          <span className="flex items-center gap-2"><Star className="h-4 w-4 fill-current" aria-hidden />{course.rating === null ? 'Belum ada ulasan' : `${course.rating.toFixed(1)}/5.0`}</span>
+          <span className="flex items-center gap-2"><Star className="h-4 w-4 fill-current" aria-hidden />{course.rating === null ? 'Belum ada rating' : `${course.rating.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/5,0`}</span>
           <span className="flex items-center gap-2"><Clock3 className="h-4 w-4" aria-hidden />{Math.ceil(durationMinutes / 60)} jam</span>
           <span className="flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden />{course.sessions} sesi</span>
           <span className="flex items-center gap-2"><BookOpen className="h-4 w-4" aria-hidden />{course.students} {courseAudience(course.type)}</span>
@@ -872,7 +818,7 @@ export default function MentorCourseDetail() {
       <div className={tab === 'discussions' ? '' : 'hidden'}>
         <CourseDiscussions courseId={course.id} />
       </div>
-      {tab === 'reviews' && <ReviewsTab key={course.id} reviews={course.reviews ?? []} />}
+      {tab === 'reviews' && <MaterialRatingsPanel courseId={course.id} />}
       {tab === 'modules' && (
         <div className="space-y-4">
           <section className="grid gap-3 sm:grid-cols-3">
