@@ -32,6 +32,9 @@ Route::prefix('v1')->group(function () {
             // Otorisasi per aksi ditangani oleh UserPolicy.
             // PENTING: rute statis `users/export` harus didaftarkan SEBELUM apiResource,
             // jika tidak kata "export" akan dibaca sebagai {user}.
+            // Profil & foto profil milik sendiri: lihat routes/api/profile.php
+            require __DIR__.'/api/profile.php';
+
             Route::get('users/export', [UserController::class, 'export'])->middleware('throttle:10,1');
             Route::post('users/{user}/restore', [UserController::class, 'restore'])->withTrashed();
             Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('throttle:20,1');

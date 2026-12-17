@@ -1,10 +1,12 @@
 import { MessageCircle, MessageSquare, Pencil, Send, ThumbsUp, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { ProfileAvatar } from '../../components/ProfileAvatar'
 import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, Spinner } from '../../components/ui/States'
 import { toApiError } from '../../lib/api'
+import { avatarSource } from '../profile/profileApi'
 import { useApiData } from '../../lib/useApiData'
 import {
   createDiscussion,
@@ -224,7 +226,8 @@ function DiscussionReplyItem({
       style={{ marginLeft: `${Math.min(depth, 5) * 12}px` }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate-700">
+        <p className="flex items-center gap-2 text-xs font-medium text-slate-700">
+          {reply.author && <ProfileAvatar name={reply.author.name} avatar={avatarSource(reply.author)} className="h-6 w-6 text-[10px]" />}
           {reply.author?.name ?? 'Pengguna dihapus'}
           {reply.author?.role ? ` · ${reply.author.role}` : ''}
         </p>
@@ -431,9 +434,13 @@ function ThreadCard({
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-200 to-blue-100 text-xs font-bold text-slate-700">
-          {thread.author?.initials ?? '?'}
-        </span>
+        {thread.author && (thread.author.avatar_url || thread.author.avatar_system) ? (
+          <ProfileAvatar name={thread.author.name} avatar={avatarSource(thread.author)} className="h-9 w-9 text-xs" />
+        ) : (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-200 to-blue-100 text-xs font-bold text-slate-700">
+            {thread.author?.initials ?? '?'}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <button

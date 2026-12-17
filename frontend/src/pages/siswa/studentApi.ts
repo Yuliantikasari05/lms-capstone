@@ -40,6 +40,8 @@ export interface StudentLeaderboardRow {
   name: string
   xp: number
   is_me: boolean
+  avatar_url?: string | null
+  avatar_system?: string | null
 }
 
 export interface StudentSummary {

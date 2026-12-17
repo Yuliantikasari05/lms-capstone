@@ -486,7 +486,7 @@ class StudentLearningService
         $students = User::query()
             ->whereHas('roles', fn ($query) => $query->where('slug', Role::SISWA))
             ->where('users.status', User::STATUS_ACTIVE)
-            ->select(['users.id', 'users.name'])
+            ->select(['users.id', 'users.name', 'users.avatar_path', 'users.avatar_system'])
             ->get();
 
         if ($since !== null) {
@@ -508,6 +508,7 @@ class StudentLearningService
                 'user_id' => $user->id,
                 'name' => $user->name,
                 'xp' => (int) ($xpByUser[$user->id] ?? 0),
+                ...\App\Support\Profiles\ProfileAvatar::payload($user),
             ])
             ->sortBy([['xp', 'desc'], ['name', 'asc']])
             ->values();
@@ -528,6 +529,8 @@ class StudentLearningService
                 'rank' => $rank,
                 'user_id' => $row['user_id'],
                 'name' => $row['name'],
+                'avatar_url' => $row['avatar_url'],
+                'avatar_system' => $row['avatar_system'],
                 'xp' => $row['xp'],
                 'is_me' => $row['user_id'] === $student->id,
             ];

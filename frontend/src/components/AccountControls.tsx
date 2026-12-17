@@ -1,5 +1,5 @@
 import { Bell, ChevronDown, CreditCard, LogOut, UserCircle } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_CONFIG, roleHome } from '../config/navigation'
@@ -7,8 +7,7 @@ import { useNotificationPolling, useNotifications } from '../lib/notifications'
 import type { RoleSlug } from '../types'
 import { NotificationPopover } from './NotificationPopover'
 import { ProfileAvatar } from './ProfileAvatar'
-import { getMentorProfile, subscribeMentorProfile } from '../pages/mentor/profileData'
-import { previewDefaults, useProfilePreview } from '../features/profile/profileStore'
+import { avatarSource } from '../features/profile/profileApi'
 
 /** Menutup popover saat klik di luar atau menekan Escape. */
 function usePopover() {
@@ -94,20 +93,14 @@ export function UserMenu({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   const { user, logout } = useAuth()
   const { open, setOpen, ref } = usePopover()
   const [busy, setBusy] = useState(false)
-  const profile = useSyncExternalStore(
-    subscribeMentorProfile,
-    () => getMentorProfile(user?.id ?? -1, user?.name ?? ''),
-  )
-  // Siswa/Karyawan: nama & foto dari pratinjau profil (Edit profil), sama seperti Mentor.
-  const preview = useProfilePreview(user?.id ?? -1, previewDefaults(user?.name ?? '', user?.primary_role === 'karyawan' ? 'Karyawan' : ''))
 
   if (!user) return null
 
   const role = user.primary_role
   const roleLabel = role ? ROLE_CONFIG[role].label : 'Tanpa role'
-  const usesPreview = role === 'siswa' || role === 'karyawan'
-  const displayName = role === 'mentor' ? profile.name : usesPreview ? preview.name : user.name
-  const displayAvatar = role === 'mentor' ? profile.avatar : usesPreview ? preview.avatar || undefined : undefined
+  // Nama & foto dari profil yang tersimpan di server (Admin tidak memakai foto profil).
+  const displayName = user.name
+  const displayAvatar = avatarSource(user)
   // Profil untuk semua role; Pembayaran hanya untuk role yang punya halamannya.
   const links = role
     ? [

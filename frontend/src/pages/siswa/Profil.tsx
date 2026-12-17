@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { PreviewEditModal, ProfileHero, ProfileMetric, ProfilePanel, joinedDate, statusLabel } from '../../features/profile/ProfileParts'
-import { previewDefaults, saveProfilePreview, useProfilePreview } from '../../features/profile/profileStore'
+import { profileOf, saveMyProfile } from '../../features/profile/profileStore'
 import { useApiData } from '../../lib/useApiData'
 import { fetchStudentLeaderboard, fetchStudentSummary } from './studentApi'
 
@@ -12,8 +12,8 @@ const number = new Intl.NumberFormat('id-ID')
 
 /** Profil Siswa: kartu profil seperti Mentor, ringkasan belajar, progres kursus, dan peringkat. */
 export default function SiswaProfil() {
-  const { user } = useAuth()
-  const profile = useProfilePreview(user?.id ?? -1, previewDefaults(user?.name ?? ''))
+  const { user, updateUser } = useAuth()
+  const profile = profileOf(user)
   const summary = useApiData(fetchStudentSummary, [])
   const board = useApiData(() => fetchStudentLeaderboard('all'), [])
   const [editOpen, setEditOpen] = useState(false)
@@ -109,8 +109,6 @@ export default function SiswaProfil() {
         </>
       )}
 
-      <p className="text-center text-[10px] text-slate-400">Perubahan foto, sekolah, dan lokasi masih pratinjau frontend.</p>
-
       {editOpen && (
         <PreviewEditModal
           open
@@ -119,10 +117,10 @@ export default function SiswaProfil() {
           email={user.email}
           jobLabel="Sekolah / kelas"
           jobPlaceholder="Contoh: SMA Negeri 1 Yogyakarta, kelas XII"
-          onSave={(next) => {
-            saveProfilePreview(user.id, next)
+          onSave={async (next, photo) => {
+            updateUser(await saveMyProfile(user, next, photo))
             setEditOpen(false)
-            setNotice('Perubahan profil tersimpan pada pratinjau ini.')
+            setNotice('Profil berhasil disimpan.')
           }}
         />
       )}

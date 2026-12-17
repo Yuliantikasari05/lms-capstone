@@ -1,7 +1,9 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Crown, Search, Trophy, Zap } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ProfileAvatar } from '../../components/ProfileAvatar'
 import { ErrorState, Spinner } from '../../components/ui/States'
+import { avatarSource } from '../../features/profile/profileApi'
 import { useApiData } from '../../lib/useApiData'
 import { leaderboardName } from './shared'
 import { fetchStudentLeaderboard, type StudentLeaderboardRow } from './studentApi'
@@ -128,12 +130,12 @@ export default function SiswaPapanPeringkat() {
                   {rank === 1 && <Crown className="mb-4 h-12 w-12 text-yellow-400" strokeWidth={1.5} aria-hidden />}
                   <div className="relative">
                     <span
-                      className={`flex items-center justify-center rounded-full border-4 font-semibold shadow-md ring-4 ring-white ${style.avatar} ${style.circle} ${
+                      className={`flex items-center justify-center overflow-hidden rounded-full border-4 font-semibold shadow-md ring-4 ring-white ${style.avatar} ${style.circle} ${
                         highlightId === learner.user_id ? 'outline outline-4 outline-offset-4 outline-blue-400' : ''
                       }`}
                       aria-hidden
                     >
-                      {learner.name.charAt(0)}
+                      <LearnerAvatar learner={learner} className="h-full w-full" />
                     </span>
                     <span className={`absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-lg font-bold shadow-sm ${style.badge}`}>
                       #{learner.rank}
@@ -237,12 +239,19 @@ export default function SiswaPapanPeringkat() {
 }
 
 /** Isi satu baris peringkat (#, avatar, nama, XP); dipakai tabel dan baris "Peringkat Anda". */
+/** Foto profil learner bila ada; selain itu huruf pertama nama seperti sebelumnya. */
+function LearnerAvatar({ learner, className }: { learner: StudentLeaderboardRow; className: string }) {
+  const avatar = avatarSource(learner)
+  if (!avatar) return <>{learner.name.charAt(0)}</>
+  return <ProfileAvatar name={leaderboardName(learner)} avatar={avatar} className={className} />
+}
+
 function LearnerRowContent({ learner }: { learner: StudentLeaderboardRow }) {
   return (
     <>
       <span className="w-12 text-2xl font-semibold text-slate-500 sm:text-3xl">#{learner.rank}</span>
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xl font-semibold text-slate-500" aria-hidden>
-        {learner.name.charAt(0)}
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-xl font-semibold text-slate-500" aria-hidden>
+        <LearnerAvatar learner={learner} className="h-12 w-12 text-xl" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xl font-semibold text-slate-900 sm:text-2xl">

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { PreviewEditModal, ProfileBarChart, ProfileHero, ProfileMetric, ProfilePanel, joinedDate, statusLabel } from '../../features/profile/ProfileParts'
-import { previewDefaults, saveProfilePreview, useProfilePreview } from '../../features/profile/profileStore'
+import { profileOf, saveMyProfile } from '../../features/profile/profileStore'
 import { useApiData } from '../../lib/useApiData'
 import { fetchKaryawanCertificates, fetchKaryawanSummary, type KaryawanCertificate } from './api'
 
@@ -16,8 +16,8 @@ const STATUS_STYLE: Record<KaryawanCertificate['status'], string> = {
 
 /** Profil Karyawan: kartu profil seperti Mentor, ringkasan pelatihan, penyelesaian, dan sertifikat terbaru. */
 export default function KaryawanProfil() {
-  const { user } = useAuth()
-  const profile = useProfilePreview(user?.id ?? -1, previewDefaults(user?.name ?? '', 'Karyawan'))
+  const { user, updateUser } = useAuth()
+  const profile = profileOf(user)
   const summary = useApiData(fetchKaryawanSummary, [])
   const certificates = useApiData(fetchKaryawanCertificates, [])
   const [editOpen, setEditOpen] = useState(false)
@@ -109,8 +109,6 @@ export default function KaryawanProfil() {
         </>
       )}
 
-      <p className="text-center text-[10px] text-slate-400">Perubahan foto, pekerjaan, dan lokasi masih pratinjau frontend.</p>
-
       {editOpen && (
         <PreviewEditModal
           open
@@ -119,10 +117,10 @@ export default function KaryawanProfil() {
           email={user.email}
           jobLabel="Jabatan / pekerjaan"
           jobPlaceholder="Contoh: Staf Keuangan"
-          onSave={(next) => {
-            saveProfilePreview(user.id, next)
+          onSave={async (next, photo) => {
+            updateUser(await saveMyProfile(user, next, photo))
             setEditOpen(false)
-            setNotice('Perubahan profil tersimpan pada pratinjau ini.')
+            setNotice('Profil berhasil disimpan.')
           }}
         />
       )}
