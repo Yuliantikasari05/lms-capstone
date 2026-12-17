@@ -108,8 +108,9 @@ class AssignmentController extends Controller
         }
 
         $wasAvailable = $assignment->isAvailableToParticipants();
+        $resubmitted = false;
 
-        DB::transaction(function () use ($assignment, $data, $questions, $request) {
+        DB::transaction(function () use ($assignment, $data, $questions, $request, &$resubmitted) {
             $before = $assignment->only(['course_id', 'title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
             $courseChanged = isset($data['course_id']) && (int) $data['course_id'] !== $assignment->course_id;
 
@@ -130,6 +131,19 @@ class AssignmentController extends Controller
                 $assignment->status = Assignment::STATUS_PENDING;
             }
 
+            if ($assignment->kind === Assignment::KIND_EXAM && $assignment->status === Assignment::STATUS_REJECTED) {
+                $assignment->status = Assignment::STATUS_PENDING;
+            }
+
+            if ($assignment->kind === Assignment::KIND_EXAM
+                && $assignment->status === Assignment::STATUS_PENDING
+                && $before['status'] !== Assignment::STATUS_PENDING) {
+                $assignment->review_note = null;
+                $assignment->reviewed_by = null;
+                $assignment->reviewed_at = null;
+                $resubmitted = true;
+            }
+
             $assignment->save();
 
             if ($questions !== null) {
@@ -144,6 +158,10 @@ class AssignmentController extends Controller
         });
 
         $this->notifyParticipantsIfNowAvailable($assignment, $wasAvailable, $request->user());
+        if ($resubmitted) {
+            $assignment->unsetRelation('course');
+            $this->notifyReviewers($assignment, $assignment->course, $request->user());
+        }
 
         return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
     }

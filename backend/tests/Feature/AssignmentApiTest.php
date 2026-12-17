@@ -239,6 +239,37 @@ class AssignmentApiTest extends TestCase
         $this->assertNotNull($assignment->fresh()->reviewed_at);
     }
 
+    public function test_a_mentor_can_resubmit_a_rejected_exam_for_admin_review(): void
+    {
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload(['kind' => 'exam', 'title' => 'Ujian Akhir']))
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+
+        $this->as($this->admin)
+            ->postJson('/api/v1/assignments/'.$assignment->id.'/review', [
+                'decision' => 'reject',
+                'note' => 'Perbaiki soal.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, [
+                'title' => 'Ujian Akhir',
+                'kind' => 'exam',
+                'questions' => [['type' => 'essay', 'prompt' => 'Soal yang diperbaiki.', 'points' => 100]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.review_note', null);
+
+        $fresh = $assignment->fresh();
+        $this->assertNull($fresh->reviewed_by);
+        $this->assertNull($fresh->reviewed_at);
+        $this->assertSame(2, $this->admin->fresh()->notifications()->count());
+    }
+
     public function test_validation_requires_a_title_and_at_least_one_question(): void
     {
         $this->as($this->mentor)
