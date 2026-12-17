@@ -7,9 +7,10 @@ use App\Http\Resources\CourseDiscussionReplyResource;
 use App\Models\Course;
 use App\Models\CourseDiscussion;
 use App\Models\CourseDiscussionReply;
-use App\Models\Role;
 use App\Models\User;
 use App\Notifications\LearningNotification;
+use App\Support\Notifications\CourseActivityNotifier;
+use App\Support\Notifications\CourseLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -60,7 +61,11 @@ class CourseDiscussionReplyController extends Controller
     public function like(Request $request, CourseDiscussionReply $reply): CourseDiscussionReplyResource
     {
         Gate::authorize('viewContent', $reply->discussion->course);
-        $reply->likes()->syncWithoutDetaching([$request->user()->id]);
+        $changes = $reply->likes()->syncWithoutDetaching([$request->user()->id]);
+
+        if ($changes['attached'] !== []) {
+            app(CourseActivityNotifier::class)->replyLiked($reply, $request->user());
+        }
 
         return new CourseDiscussionReplyResource($this->withUserMetrics($reply->load('author.roles'), $request->user()));
     }
@@ -111,23 +116,7 @@ class CourseDiscussionReplyController extends Controller
     /** Halaman forum yang tersedia untuk role penerima (setiap role punya ruang sendiri). */
     private function discussionHref(User $user, Course $course): string
     {
-        if ($user->hasRole(Role::LEMBAGA)) {
-            return '/lembaga/modules/'.$course->id.'/sessions';
-        }
-
-        if ($user->hasRole(Role::MENTOR)) {
-            return '/mentor/courses/'.$course->id;
-        }
-
-        if ($user->hasRole(Role::SISWA)) {
-            return '/siswa/materials/'.$course->id;
-        }
-
-        if ($user->hasRole(Role::KARYAWAN)) {
-            return '/karyawan/trainings/'.$course->id.'?tab=diskusi';
-        }
-
-        return '/admin/courses/'.$course->id;
+        return CourseLinks::forUser($user, $course, CourseLinks::SECTION_DISCUSSION);
     }
 
     private function withUserMetrics(CourseDiscussionReply $reply, User $user): CourseDiscussionReply

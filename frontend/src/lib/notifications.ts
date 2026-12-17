@@ -18,6 +18,8 @@ export type NotificationCategory =
   | 'submission'
   | 'roster'
   | 'discussion'
+  | 'material'
+  | 'like'
 
 export interface AppNotification {
   id: string
@@ -78,15 +80,18 @@ function switchOwner(userId: number) {
   listeners.forEach((listener) => listener())
 }
 
-/** Memuat notifikasi milik pengguna yang sedang login; dimuat ulang bila pengguna berganti. */
-export async function loadNotifications(userId: number | null, force = false): Promise<void> {
+/**
+ * Memuat notifikasi milik pengguna yang sedang login; dimuat ulang bila pengguna berganti.
+ * `silent` (pengecekan latar): tanpa status memuat, dan kegagalan tidak mengganti daftar dengan pesan galat.
+ */
+export async function loadNotifications(userId: number | null, force = false, silent = false): Promise<void> {
   if (userId === null) return
   if (state.userId !== userId) switchOwner(userId)
   if (inflight) return inflight
   if (!force && state.loaded) return
 
   const requestToken = ++token
-  emit({ loading: true, error: null })
+  if (!silent) emit({ loading: true, error: null })
 
   const request = api
     .get<NotificationListResponse>('/notifications')
@@ -96,6 +101,7 @@ export async function loadNotifications(userId: number | null, force = false): P
     })
     .catch((error: unknown) => {
       if (requestToken !== token || state.userId !== userId) return
+      if (silent) return
       emit({ loading: false, loaded: false, error: toApiError(error) })
     })
     .finally(() => {
@@ -120,6 +126,33 @@ export function useNotifications(userId: number | null): NotificationState {
   if (userId === null) return EMPTY_STATE
   if (snapshot.userId !== userId) return { ...EMPTY_STATE, userId, loading: true }
   return snapshot
+}
+
+/** Jeda pengecekan notifikasi baru selama tab aplikasi terbuka. */
+const POLL_INTERVAL_MS = 30_000
+
+/**
+ * Notifikasi baru muncul tanpa perlu memuat ulang halaman: dicek ulang tiap 30 detik selama tab
+ * terlihat, dan segera saat pengguna kembali ke tab. Tab yang tersembunyi tidak mengirim permintaan.
+ * Dipasang sekali (di tombol lonceng header) agar tidak ada pengecekan ganda.
+ */
+export function useNotificationPolling(userId: number | null) {
+  useEffect(() => {
+    if (userId === null) return
+
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadNotifications(userId, true, true)
+    }
+    const timer = window.setInterval(refresh, POLL_INTERVAL_MS)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [userId])
 }
 
 /** Jalankan perubahan setelah request berhasil, hanya bila data masih milik akun yang sama. */

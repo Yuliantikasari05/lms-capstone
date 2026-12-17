@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_CONFIG, roleHome } from '../config/navigation'
-import { useNotifications } from '../lib/notifications'
+import { useNotificationPolling, useNotifications } from '../lib/notifications'
 import type { RoleSlug } from '../types'
 import { NotificationPopover } from './NotificationPopover'
 import { ProfileAvatar } from './ProfileAvatar'
@@ -37,6 +37,7 @@ function usePopover() {
 /** Peran yang sudah punya notifikasi: keterangan isi dan halaman daftar lengkapnya. */
 const NOTIFICATION_VIEWS: Partial<Record<RoleSlug, { subtitle: string; allHref: string }>> = {
   siswa: { subtitle: 'Nilai tugas, jadwal, dan pencapaian belajarmu.', allHref: '/siswa/notifications' },
+  karyawan: { subtitle: 'Pelatihan, webinar, diskusi, dan sertifikatmu.', allHref: '/karyawan/notifications' },
   mentor: { subtitle: 'Pembaruan dari peserta dan admin.', allHref: '/mentor/notifications' },
   admin: { subtitle: 'Pembaruan pengguna, kursus, dan operasional platform.', allHref: '/admin/notifications' },
   lembaga: { subtitle: 'Siswa program, voucher, dan pencairan dana lembaga.', allHref: '/lembaga/notifications' },
@@ -47,6 +48,7 @@ export function NotificationButton({ tone = 'light' }: { tone?: 'light' | 'dark'
   const view = user?.primary_role ? NOTIFICATION_VIEWS[user.primary_role] : undefined
   // Hook dipanggil tanpa syarat; peran tanpa notifikasi cukup mengirim userId null (tidak memuat apa pun).
   const notifications = useNotifications(view ? (user?.id ?? null) : null)
+  useNotificationPolling(view ? (user?.id ?? null) : null)
   const { open, setOpen, ref } = usePopover()
   const color = tone === 'dark' ? 'text-white/80 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'
   const unreadCount = notifications.items.filter((notification) => !notification.is_read).length

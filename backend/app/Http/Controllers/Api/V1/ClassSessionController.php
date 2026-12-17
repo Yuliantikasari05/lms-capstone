@@ -8,12 +8,13 @@ use App\Http\Resources\ClassSessionResource;
 use App\Models\AuditLog;
 use App\Models\ClassSession;
 use App\Models\Course;
+use App\Models\Role;
 use App\Notifications\LearningNotification;
+use App\Support\Notifications\CourseLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 
 class ClassSessionController extends Controller
 {
@@ -121,7 +122,7 @@ class ClassSessionController extends Controller
     /** Beri tahu peserta aktif bahwa sesi baru dijadwalkan (notifikasi dalam aplikasi). */
     private function notifyEnrolledStudents(Course $course, ClassSession $session, Request $request): void
     {
-        $students = $course->activeEnrollments()->with('user')->get()
+        $students = $course->activeEnrollments()->with('user.roles')->get()
             ->pluck('user')
             ->filter()
             ->values();
@@ -130,20 +131,20 @@ class ClassSessionController extends Controller
             return;
         }
 
-        $href = in_array($course->type, [Course::TYPE_ACADEMIC, Course::TYPE_INSTITUTION], true)
-            ? '/siswa/schedule'
-            : '/karyawan/notifications';
+        $startsAt = $session->starts_at?->timezone(config('app.timezone'))->translatedFormat('d M Y, H:i');
 
-        Notification::send($students, new LearningNotification(
-            LearningNotification::CATEGORY_SCHEDULE,
-            'Sesi bimbingan baru: '.$session->title,
-            'Sesi untuk '.$course->title.' dijadwalkan pada '
-                .$session->starts_at?->timezone(config('app.timezone'))->translatedFormat('d M Y, H:i').'.',
-            $request->user()->name,
-            $request->user()->roles->first()?->name ?? 'Mentor',
-            'Lihat jadwal',
-            $href,
-        ));
+        // Tautan per penerima: Siswa ke Jadwal, Karyawan ke halaman pelatihan/webinarnya.
+        foreach ($students as $student) {
+            $student->notify(new LearningNotification(
+                LearningNotification::CATEGORY_SCHEDULE,
+                'Sesi bimbingan baru: '.$session->title,
+                'Sesi untuk '.$course->title.' dijadwalkan pada '.$startsAt.'.',
+                $request->user()->name,
+                $request->user()->roles->first()?->name ?? 'Mentor',
+                'Lihat jadwal',
+                $student->hasRole(Role::SISWA) ? '/siswa/schedule' : CourseLinks::forUser($student, $course),
+            ));
+        }
     }
 
     /** Sertakan jumlah peserta aktif dan Mentor agar resource tidak menembak query per baris. */

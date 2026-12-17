@@ -10,6 +10,7 @@ use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\CourseModule;
+use App\Support\Notifications\CourseActivityNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,8 @@ class CourseModuleController extends Controller
 
             return $module;
         });
+
+        app(CourseActivityNotifier::class)->moduleCreated($module, $request->user());
 
         return (new CourseModuleResource($module->load('materials')))
             ->additional(['message' => 'Modul berhasil dibuat.'])
