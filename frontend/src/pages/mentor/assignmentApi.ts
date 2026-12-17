@@ -34,6 +34,8 @@ export interface AssignmentPreview {
   allowLate: boolean
   latePenalty: number | null
   maxScore: number | null
+  reviewNote: string
+  reviewedAt: string | null
   questions: AssignmentQuestionPreview[]
 }
 
@@ -114,6 +116,8 @@ interface ApiAssignment {
   late_penalty: number | null
   max_score: number | null
   xp_points: number
+  review_note?: string | null
+  reviewed_at?: string | null
   questions?: ApiQuestion[]
 }
 
@@ -203,6 +207,8 @@ function toAssignment(assignment: ApiAssignment): AssignmentPreview {
     allowLate: assignment.allow_late,
     latePenalty: assignment.late_penalty,
     maxScore: assignment.max_score,
+    reviewNote: assignment.review_note ?? '',
+    reviewedAt: assignment.reviewed_at ?? null,
     questions: (assignment.questions ?? []).map(toQuestion),
   }
 }

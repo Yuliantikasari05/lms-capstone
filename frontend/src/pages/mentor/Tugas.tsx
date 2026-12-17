@@ -450,7 +450,9 @@ function NewAssignmentForm({
     try {
       if (assignment) {
         await updateAssignment(assignment.id, input)
-        onSaved(`Tugas "${input.title}" diperbarui.`)
+        onSaved(input.kind === 'Ujian' && assignment.approval === 'Ditolak'
+          ? `Ujian "${input.title}" dikirim ulang ke Admin untuk persetujuan.`
+          : `Tugas "${input.title}" diperbarui.`)
       } else {
         await createAssignment(Number(courseId), input)
         onSaved(evaluation === 'Ujian'
@@ -841,6 +843,8 @@ function AssignmentRow({
 }) {
   const audience: Audience = course && courseAudience(course.type) === 'karyawan' ? 'Karyawan' : 'Siswa'
   const requiresApproval = assignment.approval === 'Menunggu persetujuan'
+  const rejected = assignment.approval === 'Ditolak'
+  const locked = requiresApproval || rejected
   const actionButtons = [
     { action: 'preview' as const, label: 'Preview', Icon: Eye },
     { action: 'edit' as const, label: 'Edit', Icon: Pencil },
@@ -855,15 +859,19 @@ function AssignmentRow({
       <div className="min-w-0 flex-1 basis-52">
         <h2 className="truncate text-xs font-semibold text-slate-900">{assignment.title}</h2>
         <p className="mt-1 truncate text-[10px] text-slate-500">Kursus: {course?.title ?? '—'}</p>
+        {rejected && assignment.reviewNote && (
+          <p className="mt-1 text-[10px] text-red-600">Catatan Admin: {assignment.reviewNote}</p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 sm:min-w-32">
         <span className={`rounded px-2 py-1 text-[9px] font-semibold ${AUDIENCE_STYLE[audience]}`}>{audience}</span>
         <span className={`rounded px-2 py-1 text-[9px] font-semibold ${KIND_STYLE[assignment.kind]}`}>{assignment.kind}</span>
         <span className={`rounded px-2 py-1 text-[9px] font-semibold ${FORMAT_STYLE[assignment.format]}`}>{assignment.format}</span>
         {requiresApproval && <span className="rounded bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-700">{assignment.approval}</span>}
+        {rejected && <span className="rounded bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-700">{assignment.approval}</span>}
       </div>
       <div className="ml-auto flex items-center gap-2 sm:ml-0">
-        {!requiresApproval && (
+        {!locked && (
           <span className="inline-flex shrink-0 items-center gap-2">
             <button
               type="button"
