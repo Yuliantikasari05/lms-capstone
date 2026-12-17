@@ -6,9 +6,9 @@ import { Modal } from '../../components/ui/Modal'
 import type { ReactNode } from 'react'
 import type { ManagedModule } from './moduleData'
 
-export type ModuleDetailTab = 'Kurikulum' | 'Sesi' | 'Semua Materi' | 'Diskusi'
+export type ModuleDetailTab = 'Kurikulum' | 'Sesi' | 'Semua Materi' | 'Diskusi' | 'Rating'
 
-const TABS: ModuleDetailTab[] = ['Kurikulum', 'Sesi', 'Semua Materi', 'Diskusi']
+const TABS: ModuleDetailTab[] = ['Kurikulum', 'Sesi', 'Semua Materi', 'Diskusi', 'Rating']
 
 export function ModuleDetailHeader({
   activeTab,

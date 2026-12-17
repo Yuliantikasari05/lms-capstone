@@ -9,6 +9,7 @@ import SiswaMateriBelajar from './MateriBelajar'
 import SiswaMateriDetail from './MateriDetail'
 import SiswaNotifikasi from './Notifikasi'
 import SiswaPapanPeringkat from './PapanPeringkat'
+import SiswaPembayaran from './Pembayaran'
 import SiswaProfil from './Profil'
 import SiswaTugas from './Tugas'
 
@@ -20,6 +21,7 @@ export const siswaPages: Record<string, ComponentType> = {
   schedule: SiswaJadwal,
   reports: SiswaLaporan,
   leaderboard: SiswaPapanPeringkat,
+  payments: SiswaPembayaran,
   notifications: SiswaNotifikasi,
   profile: SiswaProfil,
 }

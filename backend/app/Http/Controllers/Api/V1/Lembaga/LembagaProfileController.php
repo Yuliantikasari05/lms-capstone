@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Lembaga;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateLembagaProfileRequest;
+use App\Services\MaterialRatingService;
 use App\Support\Lembaga\LembagaContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,8 @@ class LembagaProfileController extends Controller
                     'total_programs' => $summary['active_programs'],
                     'total_students' => $summary['total_students'],
                     'total_enrollments' => $summary['total_enrollments'],
-                    'rating' => null,
+                    // Rata-rata semua rating materi di seluruh program lembaga ini (null = belum ada rating).
+                    'rating' => app(MaterialRatingService::class)->acrossCourses(LembagaContext::programIds($user))['average'],
                 ],
             ],
         ]);

@@ -13,6 +13,8 @@ export interface MentorCourseCard {
   sessions: number
   modules: number
   durationMinutes: number
+  rating: number | null
+  ratingsCount: number
 }
 
 /**
@@ -32,6 +34,8 @@ export function toCourseCard(course: Course): MentorCourseCard {
     sessions: course.sessions_count ?? 0,
     modules: course.modules_count ?? 0,
     durationMinutes: course.duration_minutes ?? 0,
+    rating: course.rating?.average ?? null,
+    ratingsCount: course.rating?.count ?? 0,
   }
 }
 
@@ -64,7 +68,7 @@ export function toCoursePreview(course: Course, modules: CourseModule[]): Mentor
     title: course.title,
     description: course.description ?? '',
     type: course.type,
-    rating: null,
+    rating: course.rating?.average ?? null,
     students: course.participants_count ?? 0,
     sessions: course.sessions_count ?? 0,
     modules: modules.map((module): CourseModulePreview => {

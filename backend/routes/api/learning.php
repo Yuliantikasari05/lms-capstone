@@ -30,6 +30,7 @@ Route::get('siswa/programs', [StudentProgramController::class, 'index'])->middle
 // Progres materi dan waktu belajar (sinyal 1 menit).
 Route::post('siswa/materials/{material}/complete', [MaterialProgressController::class, 'complete'])->middleware('permission:learning.progress');
 Route::post('siswa/materials/{material}/study', [MaterialProgressController::class, 'study'])->middleware('permission:learning.progress');
+Route::put('siswa/materials/{material}/rating', [MaterialProgressController::class, 'rate'])->middleware('permission:learning.progress');
 
 // Tugas dan evaluasi.
 Route::get('siswa/assignments', [StudentAssignmentController::class, 'index'])->middleware('permission:assignments.submit');

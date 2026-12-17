@@ -45,6 +45,7 @@ class StudentLearningService
             ->visibleTo($student)
             ->with(['mentor', 'creator', 'modules.materials'])
             ->withCount(['modules', 'sessions'])
+            ->withRatingSummary()
             ->orderByDesc('id')
             ->get();
     }

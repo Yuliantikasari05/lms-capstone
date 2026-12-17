@@ -197,6 +197,47 @@ class Course extends Model
      * Siswa/Karyawan = kursus AKTIF yang diikutinya (pendaftaran aktif).
      * Pengguna dengan role lain tidak melihat apa pun.
      */
+    /**
+     * Rating kursus = rata-rata SEMUA rating materi di kursus ini (aturan 17 Des 2026), dihitung
+     * di query yang sama (subquery) agar daftar kursus tidak memicu query per kartu.
+     */
+    public function scopeWithRatingSummary(Builder $query): Builder
+    {
+        $ratings = fn () => MaterialRating::query()
+            ->join('materials', 'materials.id', '=', 'material_ratings.material_id')
+            ->join('course_modules', 'course_modules.id', '=', 'materials.course_module_id')
+            ->whereColumn('course_modules.course_id', 'courses.id')
+            ->whereNull('materials.deleted_at')
+            ->whereNull('course_modules.deleted_at');
+
+        return $query->addSelect([
+            'rating_average' => $ratings()->selectRaw('AVG(material_ratings.rating)'),
+            'ratings_count' => $ratings()->selectRaw('COUNT(*)'),
+        ]);
+    }
+
+    /**
+     * Ringkasan rating kursus: {average: float|null, count: int}. Memakai hasil withRatingSummary()
+     * bila ada; bila tidak, dihitung langsung untuk kursus ini.
+     *
+     * @return array{average: float|null, count: int}
+     */
+    public function ratingSummary(): array
+    {
+        if (! array_key_exists('ratings_count', $this->attributes)) {
+            $row = static::query()->whereKey($this->getKey())->withRatingSummary()->first(['courses.id']);
+            $this->setAttribute('rating_average', $row?->rating_average);
+            $this->setAttribute('ratings_count', $row?->ratings_count ?? 0);
+        }
+
+        $count = (int) $this->getAttribute('ratings_count');
+
+        return [
+            'average' => $count > 0 ? round((float) $this->getAttribute('rating_average'), 1) : null,
+            'count' => $count,
+        ];
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if ($user->hasRole(Role::ADMIN)) {

@@ -1,3 +1,4 @@
+import type { MaterialRatingSummary } from '../../components/MaterialRating'
 import { API_BASE_URL, api } from '../../lib/api'
 
 /*
@@ -62,6 +63,9 @@ export interface StudentCourse {
   source: 'reguler' | 'lembaga'
   owner: string
   modules_count: number
+  /** Rata-rata semua rating materi (null bila belum ada). */
+  rating: number | null
+  ratings_count: number
   materials_count: number
   materials_done: number
   progress: number
@@ -85,6 +89,9 @@ export interface StudentProgram {
   is_enrolled: boolean
   has_pending_payment: boolean
   modules_count: number
+  /** Rata-rata semua rating materi (null bila belum ada). */
+  rating: number | null
+  ratings_count: number
   materials_count: number
   duration_minutes: number
   progress: number
@@ -104,6 +111,8 @@ export interface StudentMaterial {
   completed_at: string | null
   has_file: boolean
   external_url: string | null
+  /** Rata-rata & jumlah rating semua peserta, plus rating milik sendiri. */
+  rating?: MaterialRatingSummary
 }
 
 export interface StudentCourseModule {
@@ -288,6 +297,11 @@ export async function fetchStudentPrograms(): Promise<StudentProgram[]> {
 
 export async function completeMaterial(materialId: number): Promise<{ completed: boolean; xp_awarded: number; total_xp: number }> {
   return unwrap(await api.post<{ data: { completed: boolean; xp_awarded: number; total_xp: number } }>(`/siswa/materials/${materialId}/complete`))
+}
+
+/** Rating bintang 1–5 untuk materi yang sudah selesai; mengirim ulang = mengubah. */
+export async function rateMaterial(materialId: number, rating: number, comment: string | null): Promise<MaterialRatingSummary> {
+  return unwrap(await api.put<{ data: MaterialRatingSummary }>(`/siswa/materials/${materialId}/rating`, { rating, comment }))
 }
 
 /** Sinyal waktu belajar: dipanggil sekali per menit selama halaman materi terbuka. */

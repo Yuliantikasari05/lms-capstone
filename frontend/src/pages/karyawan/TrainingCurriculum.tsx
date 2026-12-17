@@ -1,10 +1,11 @@
 import { Check, ChevronDown, CircleCheck, Clock3, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { MaterialRatingDialog, RateMaterialButton, RatingSummaryText } from '../../components/MaterialRating'
 import { EmptyState } from '../../components/ui/States'
 import { MaterialContent } from '../siswa/MateriBelajar'
 import { MATERIAL_ICON } from '../siswa/shared'
 import type { StudentMaterial } from '../siswa/studentApi'
-import { completeKaryawanMaterial, recordKaryawanStudy, type KaryawanCourseDetail, type KaryawanMaterial, type KaryawanModule } from './api'
+import { completeKaryawanMaterial, rateKaryawanMaterial, recordKaryawanStudy, type KaryawanCourseDetail, type KaryawanMaterial, type KaryawanModule } from './api'
 
 interface Entry {
   module: KaryawanModule
@@ -46,9 +47,16 @@ export function TrainingCurriculum({
   const locked = !detail.is_enrolled
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  // Pop-up rating: dibuka otomatis setelah "Tandai selesai" (justCompleted) atau dari tombol "Beri rating".
+  const [rating, setRating] = useState<{ materialId: number; justCompleted: boolean } | null>(null)
   const activeId = active?.material.id
+  const ratingTarget = rating ? entries.find((entry) => entry.material.id === rating.materialId)?.material : undefined
 
-  useEffect(() => setError(null), [activeId])
+  useEffect(() => {
+    setError(null)
+    setNotice(null)
+  }, [activeId])
 
   // Waktu belajar: satu sinyal per menit selama materi terbuka dan tab sedang dilihat.
   useEffect(() => {
@@ -64,6 +72,7 @@ export function TrainingCurriculum({
     setError(null)
     try {
       await completeKaryawanMaterial(material.id)
+      setRating({ materialId: material.id, justCompleted: true })
       onProgress()
     } catch {
       setError('Progres gagal disimpan. Coba lagi.')
@@ -71,6 +80,24 @@ export function TrainingCurriculum({
       setBusy(false)
     }
   }
+
+  async function submitRating(materialId: number, stars: number, comment: string | null) {
+    await rateKaryawanMaterial(materialId, stars, comment)
+    setRating(null)
+    setNotice('Terima kasih, rating Anda tersimpan.')
+    onProgress()
+  }
+
+  const ratingDialog = ratingTarget && (
+    <MaterialRatingDialog
+      open
+      materialTitle={ratingTarget.title}
+      summary={ratingTarget.rating}
+      justCompleted={rating?.justCompleted}
+      onSubmit={(stars, comment) => submitRating(ratingTarget.id, stars, comment)}
+      onClose={() => setRating(null)}
+    />
+  )
 
   const outline = <ContentOutline detail={detail} activeId={activeId ?? null} locked={locked} onSelect={onSelect} />
 
@@ -111,13 +138,21 @@ export function TrainingCurriculum({
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
                 <span className="flex items-center gap-1.5"><Icon className="h-4 w-4" aria-hidden />{material.type_label}</span>
                 <span className="flex items-center gap-1.5"><Clock3 className="h-4 w-4" aria-hidden />{durationLabel(material.duration_minutes)}</span>
+                <RatingSummaryText summary={material.rating} />
               </div>
             </div>
             {!locked && (material.completed ? (
-              <span className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                <CircleCheck className="h-4 w-4" aria-hidden />
-                Sudah selesai
-              </span>
+              <div className="flex flex-col items-stretch gap-2">
+                <span className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  <CircleCheck className="h-4 w-4" aria-hidden />
+                  Sudah selesai
+                </span>
+                <RateMaterialButton
+                  summary={material.rating}
+                  onClick={() => setRating({ materialId: material.id, justCompleted: false })}
+                  className="justify-center px-3 py-2 text-xs"
+                />
+              </div>
             ) : (
               <button
                 type="button"
@@ -137,6 +172,7 @@ export function TrainingCurriculum({
             </div>
           )}
           {error && <p className="mx-4 mb-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 sm:mx-5" role="alert">{error}</p>}
+          {notice && <p className="mx-4 mb-4 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700 sm:mx-5" role="status">{notice}</p>}
         </section>
 
         <section className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -161,6 +197,7 @@ export function TrainingCurriculum({
       </div>
 
       {outline}
+      {ratingDialog}
     </div>
   )
 }
@@ -250,7 +287,10 @@ function ContentOutline({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className={`block text-xs font-medium ${current ? 'text-[#0070E0]' : 'text-slate-700'}`}>{material.title}</span>
-                        <span className="mt-1 block text-[10px] text-slate-500">{durationLabel(material.duration_minutes)}</span>
+                        <span className="mt-1 flex items-center gap-2 text-[10px] text-slate-500">
+                          {durationLabel(material.duration_minutes)}
+                          <RatingSummaryText summary={material.rating} compact />
+                        </span>
                       </span>
                       {material.completed && <CircleCheck className="h-4 w-4 shrink-0 text-emerald-500" aria-label="Selesai" />}
                     </button>
