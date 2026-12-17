@@ -257,11 +257,11 @@ export default function AdminSertifikat() {
               <Detail label="Tanggal selesai" value={reviewing.held_at ? formatDate(reviewing.held_at) : '—'} />
               <Detail
                 label="Rata-rata nilai"
-                value={`${reviewing.eligibility?.score.average ?? '—'} / minimum ${reviewing.eligibility?.score.minimum ?? '—'}`}
+                value={`${reviewing.eligibility?.score.average ?? '—'} / ${reviewing.eligibility && reviewing.eligibility.score.minimum === null ? 'bukan syarat (webinar)' : `minimum ${reviewing.eligibility?.score.minimum ?? '—'}`}`}
               />
               <Detail
                 label="Kehadiran"
-                value={`${reviewing.eligibility?.attendance.percent ?? '—'}% / minimum ${reviewing.eligibility?.attendance.minimum ?? '—'}%`}
+                value={`${reviewing.eligibility?.attendance.percent ?? '—'}% / ${reviewing.eligibility && reviewing.eligibility.attendance.minimum === null ? 'cukup hadir (webinar)' : `minimum ${reviewing.eligibility?.attendance.minimum ?? '—'}%`}`}
               />
               <Detail
                 label="Materi selesai"

@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Services\StudentLearningService;
 
 /**
- * Syarat sertifikat Karyawan (blueprint bagian C langkah 5):
+ * Webinar memakai syarat tersendiri yang lebih ringan, lihat webinarResult().
+ *
+ * Syarat sertifikat Karyawan untuk PELATIHAN (blueprint bagian C langkah 5):
  *   0. seluruh materi pelatihan sudah diselesaikan (bukti peserta benar-benar mengikuti pelatihan);
  *   1. seluruh tugas/evaluasi sudah dikumpulkan dan dinilai, dengan rata-rata nilai >= batas minimum;
  *   2. seluruh sesi pelatihan sudah selesai (tidak ada sesi yang masih berlangsung/terjadwal), lalu
@@ -95,6 +97,10 @@ final class CertificateEligibility
         $progress = $this->learning->progress($user, $course);
         $materialsMet = $progress['total'] === 0 || $progress['done'] >= $progress['total'];
 
+        if ($course->type === Course::TYPE_WEBINAR) {
+            return $this->webinarResult($sessions->count(), $elapsed->count(), $unfinished->count(), $attended, $attendancePercent, $progress, $average, $gradedPercentages->count(), $assignments->count());
+        }
+
         // Kursus tanpa evaluasi dianggap memenuhi syarat nilai, jadi cabang ini hanya untuk
         // evaluasi yang belum lengkap/dinilai atau rata-ratanya masih di bawah batas.
         $reasons = [];
@@ -146,6 +152,73 @@ final class CertificateEligibility
                 'done' => $progress['done'],
                 'total' => $progress['total'],
                 'met' => $materialsMet,
+            ],
+        ];
+    }
+
+    /**
+     * Syarat sertifikat WEBINAR (aturan 17 Des 2026, berbeda dari pelatihan): begitu seluruh sesi webinar
+     * selesai, peserta yang tercatat hadir (menekan "Bergabung" pada minimal satu sesi) langsung bisa
+     * mengajukan. Materi, nilai evaluasi, dan persentase kehadiran tidak dicek. Pengajuan tetap direview Admin.
+     *
+     * Bentuk hasil sama dengan pelatihan; nilai dan materi ditandai terpenuhi (bukan syarat), dan batas
+     * minimum dikosongkan (null) agar layar review Admin tidak menampilkan batas yang tidak berlaku.
+     *
+     * @param  array{percent:int|float,done:int,total:int}  $progress
+     * @return array<string,mixed>
+     */
+    private function webinarResult(
+        int $sessionTotal,
+        int $finished,
+        int $pending,
+        int $attended,
+        ?int $attendancePercent,
+        array $progress,
+        ?float $average,
+        int $graded,
+        int $assignmentTotal,
+    ): array {
+        $held = $sessionTotal > 0;
+        $sessionsCompleted = $held && $pending === 0;
+        $present = $attended > 0;
+
+        $reasons = [];
+        if (! $held) {
+            $reasons[] = 'Sertifikat dapat diajukan setelah webinar dilaksanakan. Belum ada sesi webinar yang dijadwalkan.';
+        } elseif (! $sessionsCompleted) {
+            $reasons[] = 'Sertifikat dapat diajukan setelah webinar selesai. Masih ada '.$pending.' sesi yang belum berlangsung.';
+        } elseif (! $present) {
+            $reasons[] = 'Sertifikat webinar hanya untuk peserta yang hadir. Kehadiran Anda tidak tercatat (tombol "Bergabung" tidak ditekan saat webinar berlangsung).';
+        }
+
+        return [
+            'eligible' => $sessionsCompleted && $present,
+            'reasons' => $reasons,
+            'score' => [
+                'average' => $average,
+                'minimum' => null,
+                'met' => true,
+                'graded' => $graded,
+                'total' => $assignmentTotal,
+            ],
+            'attendance' => [
+                'percent' => $attendancePercent,
+                'minimum' => null,
+                'met' => $present,
+                'attended' => $attended,
+                'total' => $finished,
+            ],
+            'sessions' => [
+                'met' => $sessionsCompleted,
+                'total' => $sessionTotal,
+                'finished' => $finished,
+                'pending' => $pending,
+            ],
+            'materials' => [
+                'percent' => $progress['percent'],
+                'done' => $progress['done'],
+                'total' => $progress['total'],
+                'met' => true,
             ],
         ];
     }

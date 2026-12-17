@@ -109,7 +109,7 @@ Ada lima alur utama. Semua alur bertumpu pada data yang sama: kursus, enrollment
 2. Mentor menyusun materi, sesi, tugas, dan ujian. Admin mereview tugas dan ujian.
 3. Karyawan belajar, bergabung ke sesi, serta mengerjakan tugas dan ujian. Mentor menilai.
 4. Karyawan mengajukan sertifikat.
-5. Sistem memeriksa syarat: nilai tugas dan ujian memenuhi batas minimum, dan kehadiran memenuhi batas minimum.
+5. Sistem memeriksa syarat: nilai tugas dan ujian memenuhi batas minimum, dan kehadiran memenuhi batas minimum (pelatihan). Untuk webinar, syaratnya cukup webinar sudah selesai dan Karyawan tercatat hadir (17 Des 2026).
 6. Admin mereview pengajuan secara manual, lalu menerbitkan sertifikat atau menolaknya dengan alasan.
 
 ### D. Review konten oleh Admin
@@ -148,6 +148,7 @@ Semua keputusan di bawah ditetapkan pemilik proyek pada 27 Oktober 2026. Aturan 
 | XP: kapan diberikan | Materi: saat selesai dibaca. Tugas: saat dikumpulkan. |
 | Kehadiran | Tercatat otomatis saat peserta menekan "Gabung sesi". Tombol aktif 15 menit sebelum sesi sampai sesi selesai. |
 | Sertifikat | Untuk Karyawan. Syarat: nilai tugas dan ujian memenuhi batas minimum serta kehadiran memenuhi batas minimum. Admin lalu mereview dan menyetujui secara manual. Tombol "Ajukan sertifikat" baru aktif setelah syarat terpenuhi; sebelum itu tampil abu-abu (4 Nov 2026). Pengajuan tampil di halaman Sertifikat dengan label status (Menunggu Review, Ditolak, Disetujui); "Lihat detail" dan "Unduh" baru muncul setelah disetujui (5 Nov 2026). Pengajuan yang ditolak bisa diajukan ulang; tombol "Ajukan Ulang" aktif setelah syarat terpenuhi (5 Nov 2026). |
+| Sertifikat webinar (17 Des 2026) | Berbeda dari pelatihan: begitu seluruh sesi webinar selesai, Karyawan yang tercatat hadir (menekan "Gabung sesi" pada minimal satu sesi webinar) langsung bisa mengajukan sertifikat. Materi, nilai evaluasi, dan persentase kehadiran minimum tidak dicek. Webinar tanpa sesi atau yang sesinya belum selesai belum bisa diajukan. Pengajuan tetap direview Admin. |
 | Diskusi: balasan dan moderasi (13 Des 2026, menggantikan aturan 5 Nov 2026) | Semua peserta bisa membalas topik maupun balasan lain (bertingkat) dan menyukai topik/balasan. Penulis bisa mengubah dan menghapus topik/balasannya sendiri. Mentor hanya mengelola tulisannya sendiri, tidak bisa menghapus tulisan orang lain. Admin (dan Lembaga pemilik program) bisa memoderasi: mengubah atau menghapus semua topik dan balasan. |
 | Kupon dan voucher | Arah sementara, masih perlu konfirmasi: kupon Admin dan voucher Lembaga adalah dua fitur terpisah (usulan teknis: satu tabel dengan kolom pemilik, menu dan hak akses terpisah). |
 | Waktu belajar (2 Nov 2026) | Selama halaman materi terbuka dan sedang dilihat, frontend mengirim sinyal ke backend setiap 1 menit; setiap sinyal dihitung 1 menit belajar. Materi yang ditinggal terbuka di tab lain tidak terhitung. Dijumlahkan per mata pelajaran dan per bulan untuk Laporan dan grafik jam belajar. |

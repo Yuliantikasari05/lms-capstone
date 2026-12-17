@@ -72,8 +72,9 @@ export interface KaryawanSession {
 export interface CertificateEligibility {
   eligible: boolean
   reasons: string[]
-  score: { average: number | null; minimum: number; met: boolean; graded: number; total: number }
-  attendance: { percent: number | null; minimum: number; met: boolean; attended: number; total: number }
+  /** `minimum` null = tidak berlaku (webinar: cukup hadir setelah webinar selesai). */
+  score: { average: number | null; minimum: number | null; met: boolean; graded: number; total: number }
+  attendance: { percent: number | null; minimum: number | null; met: boolean; attended: number; total: number }
   sessions: { met: boolean; total: number; finished: number; pending: number }
   materials: { percent: number; done: number; total: number }
 }

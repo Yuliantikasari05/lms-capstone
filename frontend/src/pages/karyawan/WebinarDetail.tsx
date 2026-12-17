@@ -1,3 +1,4 @@
+import { Award } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Modal } from '../../components/ui/Modal'
@@ -119,6 +120,18 @@ export default function KaryawanWebinarDetail() {
           <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
             {notice.text}
           </Notice>
+        </div>
+      )}
+
+      {/* Alasan sertifikat belum bisa diajukan (webinar: harus sudah selesai dan peserta tercatat hadir). */}
+      {detail.certificate.eligibility && detail.certificate.eligibility.reasons.length > 0 && (
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+          <Award className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <ul className="space-y-1">
+            {detail.certificate.eligibility.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
         </div>
       )}
 
