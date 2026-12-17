@@ -1,16 +1,16 @@
-import { Award } from 'lucide-react'
+import { ArrowLeft, Award, BookOpen, Clock3, Layers3, Star, User } from 'lucide-react'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui/States'
 import { CourseDiscussions } from '../../features/discussions/CourseDiscussions'
 import { toApiError } from '../../lib/api'
-import { openMaterialFile } from '../../features/courses/materialFile'
 import { useApiData } from '../../lib/useApiData'
 import { buyCourse } from '../../features/payments/checkout'
-import { completeKaryawanMaterial, fetchKaryawanCourse, requestKaryawanCertificate } from './api'
-import { BackLink, CourseHero, MaterialRow, ModuleRow, ModuleStats } from './detailParts'
-import { toTrainingDetail, type CourseMaterial } from './pelatihanData'
+import { fetchKaryawanCourse, requestKaryawanCertificate } from './api'
+import { BackLink, CompactCourseHero, MaterialRow } from './detailParts'
+import { formatRating, toTrainingDetail } from './pelatihanData'
+import { TrainingCurriculum } from './TrainingCurriculum'
 
 type Tab = 'kurikulum' | 'diskusi' | 'resource'
 
@@ -103,42 +103,46 @@ export default function KaryawanPelatihanDetail() {
     }
   }
 
-  function openMaterial(material: CourseMaterial | undefined, markComplete = false) {
-    if (!material) return
-
-    if (markComplete) {
-      void completeKaryawanMaterial(material.id).then(() => course.reload()).catch(() => undefined)
-    }
-
-    if (material.hasFile) {
-      void openMaterialFile(material.id).catch(() => window.alert('Materi tidak dapat dibuka. Coba lagi.'))
-    } else if (material.externalUrl) {
-      window.open(material.externalUrl, '_blank', 'noopener')
-    }
+  // Materi yang dibuka disimpan di alamat (?materi=) agar tetap sama setelah dimuat ulang.
+  const selectedMaterial = Number(params.get('materi')) || null
+  function selectMaterial(materialId: number) {
+    const search = new URLSearchParams(params)
+    search.set('materi', String(materialId))
+    setParams(search, { replace: true })
   }
+
+  const facts = [
+    { Icon: User, text: training.mentor },
+    { Icon: Star, text: training.rating === null ? 'Belum ada ulasan' : `${formatRating(training.rating)}/5,0` },
+    { Icon: Clock3, text: `${training.hours} jam` },
+    { Icon: Layers3, text: `${training.modulesCount} modul` },
+    ...(training.purchased ? [{ Icon: BookOpen, text: `${detail.materials_done}/${detail.materials_total} materi selesai` }] : []),
+  ]
 
   return (
     <>
-      <CourseHero
-        backTo={LIST_PATH}
-        label={training.level}
-        title={training.title}
-        tagline={training.tagline}
-        owner={training.mentor}
-        rating={training.rating}
-        duration={`${training.hours} jam`}
-        purchased={training.purchased}
-        certificateEligible={training.certificateEligible}
-        price={training.price}
-        onPurchase={() => void buy()}
-        purchasing={busy}
-        onRequestCertificate={() => void requestCertificate()}
-        requestingCertificate={busy}
-        certificateStatus={detail.certificate.status}
-      />
+      <Link to={LIST_PATH} className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Kembali ke Pelatihan Saya
+      </Link>
+
+      <div className="mt-4">
+        <CompactCourseHero
+          label={training.level}
+          title={training.title}
+          facts={facts}
+          purchased={training.purchased}
+          certificateEligible={training.certificateEligible}
+          certificateStatus={detail.certificate.status}
+          price={training.price}
+          busy={busy}
+          onPurchase={() => void buy()}
+          onRequestCertificate={() => void requestCertificate()}
+        />
+      </div>
 
       {notice && (
-        <div className="mt-6">
+        <div className="mt-4">
           <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
             {notice.text}
           </Notice>
@@ -146,8 +150,8 @@ export default function KaryawanPelatihanDetail() {
       )}
 
       {detail.certificate.eligibility && detail.certificate.eligibility.reasons.length > 0 && (
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
-          <Award className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+        <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <Award className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <ul className="space-y-1">
             {detail.certificate.eligibility.reasons.map((reason) => (
               <li key={reason}>{reason}</li>
@@ -156,77 +160,47 @@ export default function KaryawanPelatihanDetail() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex border-b border-slate-800" role="tablist" aria-label="Isi pelatihan">
-          {TABS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => changeTab(key)}
-              className={`-mb-px border-b-4 px-4 pb-3 text-xl font-bold sm:px-9 sm:text-2xl ${
-                tab === key ? 'border-[#0085FF] text-[#0085FF]' : 'border-transparent text-slate-800 hover:text-slate-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="mt-6 flex border-b border-slate-200" role="tablist" aria-label="Isi pelatihan">
+        {TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => changeTab(key)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              tab === key ? 'border-[#0085FF] text-[#0070E0]' : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-        <div className="flex min-w-0 flex-col lg:col-start-1">
-          {tab === 'kurikulum' && (
-            <div className="flex-1 rounded-2xl border border-slate-300 bg-white p-5">
-              {training.modules.length === 0 ? (
-                <p className="py-8 text-center text-slate-500">Modul belum tersedia.</p>
-              ) : (
-                <ul className="space-y-5">
-                  {training.modules.map((module) => {
-                    const firstMaterial = detail.modules.find((item) => item.id === module.id)?.materials[0]
-                    return (
-                      <ModuleRow
-                        key={module.id}
-                        module={module}
-                        onOpen={firstMaterial ? () => openMaterial({
-                          id: firstMaterial.id,
-                          name: firstMaterial.title,
-                          sizeMb: 0,
-                          type: firstMaterial.type,
-                          hasFile: firstMaterial.has_file,
-                          externalUrl: firstMaterial.external_url,
-                        }, true) : undefined}
-                      />
-                    )
-                  })}
-                </ul>
-              )}
+      <div className="mt-5">
+        {tab === 'kurikulum' && (
+          <TrainingCurriculum detail={detail} selectedId={selectedMaterial} onSelect={selectMaterial} onProgress={course.reload} />
+        )}
+        {tab === 'diskusi' && (
+          training.purchased ? (
+            <CourseDiscussions courseId={detail.id} />
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-white">
+              <EmptyState title="Diskusi terkunci" description="Bayar pelatihan ini untuk mengikuti diskusi." />
             </div>
-          )}
-          {tab === 'diskusi' && (
-            training.purchased ? (
-              <CourseDiscussions courseId={detail.id} />
-            ) : (
-              <div className="rounded-2xl border border-slate-300 bg-white">
-                <EmptyState title="Diskusi terkunci" description="Bayar pelatihan ini untuk mengikuti diskusi." />
-              </div>
-            )
-          )}
-          {tab === 'resource' && (
-            <>
-              <h2 className="px-5 text-xl font-bold text-slate-900">Materi Pendukung</h2>
-              <ul className="mt-3 space-y-4">
-                {training.materials.length === 0 && <li className="px-5 text-slate-500">Belum ada materi.</li>}
-                {training.materials.map((material) => (
-                  <MaterialRow key={material.id} material={material} locked={!training.purchased} />
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-
-        <div className="lg:col-start-2 lg:row-start-2">
-          <ModuleStats total={training.modulesCount} />
-        </div>
+          )
+        )}
+        {tab === 'resource' && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h2 className="text-sm font-semibold text-slate-900">Materi pendukung</h2>
+            <ul className="mt-3 space-y-3">
+              {training.materials.length === 0 && <li className="text-sm text-slate-500">Belum ada materi.</li>}
+              {training.materials.map((material) => (
+                <MaterialRow key={material.id} material={material} locked={!training.purchased} />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   )

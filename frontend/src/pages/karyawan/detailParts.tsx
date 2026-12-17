@@ -1,4 +1,4 @@
-import { ArrowLeft, Award, BookOpen, ClipboardList, Clock, CreditCard, Download, Eye, Loader2, Lock, Play, PlusCircle, Star, User, Video } from 'lucide-react'
+import { ArrowLeft, Award, BookOpen, ClipboardList, Clock, CreditCard, Download, Eye, Loader2, Lock, Play, PlusCircle, Star, User, Video, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { openMaterialFile } from '../../features/courses/materialFile'
 import { formatRating, type CourseMaterial, type TrainingModule } from './pelatihanData'
@@ -114,6 +114,93 @@ export function CourseHero({
               className="mt-4 flex w-full items-center justify-center gap-3 rounded bg-[#0085FF] px-8 py-4 font-bold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-400"
             >
               {purchasing ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden /> : <CreditCard className="h-5 w-5 shrink-0" aria-hidden />}
+              Bayar Sekarang
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+interface CompactCourseHeroProps {
+  label: string
+  title: string
+  facts: { Icon: LucideIcon; text: string }[]
+  purchased: boolean
+  certificateEligible: boolean
+  certificateStatus: 'pending' | 'approved' | 'rejected' | null
+  price: number
+  busy: boolean
+  onPurchase: () => void
+  onRequestCertificate: () => void
+}
+
+/**
+ * Banner ringkas ala pratinjau kursus Mentor (label, judul, info dalam satu baris) dengan warna biru Karyawan.
+ * Panel kanan: Bayar bila belum dibeli, atau Ajukan sertifikat bila sudah.
+ */
+export function CompactCourseHero({
+  label,
+  title,
+  facts,
+  purchased,
+  certificateEligible,
+  certificateStatus,
+  price,
+  busy,
+  onPurchase,
+  onRequestCertificate,
+}: CompactCourseHeroProps) {
+  const certificateNote = certificateStatus === 'pending'
+    ? 'Menunggu review Admin'
+    : certificateStatus === 'approved'
+      ? 'Sertifikat sudah diterbitkan'
+      : !certificateEligible
+        ? 'Syarat sertifikat belum terpenuhi'
+        : 'Syarat terpenuhi, silakan ajukan'
+  const certificateDisabled = busy || certificateStatus === 'pending' || certificateStatus === 'approved' || !certificateEligible
+
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-gradient-to-r from-[#0062D1] to-[#0085FF] px-6 py-6 text-white shadow-sm sm:px-7">
+      <div className="min-w-0">
+        <span className="inline-block rounded bg-white/20 px-2.5 py-1 text-[10px] font-semibold">{label}</span>
+        <h1 className="mt-3 text-2xl font-bold">{title}</h1>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-white/90">
+          {facts.map(({ Icon, text }) => (
+            <span key={text} className="flex items-center gap-1.5">
+              <Icon className="h-4 w-4" aria-hidden />
+              {text}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="w-full rounded-xl bg-white/95 p-4 text-slate-900 sm:w-64">
+        {purchased ? (
+          <>
+            <button
+              type="button"
+              onClick={onRequestCertificate}
+              disabled={certificateDisabled}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-orange-50 px-4 py-2.5 text-sm font-bold text-orange-500 hover:bg-orange-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Award className="h-4 w-4" aria-hidden />}
+              {certificateStatus === 'rejected' ? 'Ajukan ulang sertifikat' : 'Ajukan sertifikat'}
+            </button>
+            <p className="mt-2 text-center text-[11px] text-slate-500">{certificateNote}</p>
+          </>
+        ) : (
+          <>
+            <p className="text-center text-xs text-slate-500">Bayar untuk membuka materi</p>
+            <p className="mt-1 text-center text-lg font-bold">Rp. {price.toLocaleString('id-ID')}</p>
+            <button
+              type="button"
+              onClick={onPurchase}
+              disabled={busy}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#0085FF] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-400"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="h-4 w-4" aria-hidden />}
               Bayar Sekarang
             </button>
           </>
