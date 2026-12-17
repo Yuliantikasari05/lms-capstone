@@ -78,7 +78,9 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          # Tanpa ssh-keyscan: koneksi pindai terpisah bisa memicu pemblokiran di VM.
+          printf 'Host *\n  StrictHostKeyChecking accept-new\n  ConnectTimeout 20\n' > ~/.ssh/config
+          chmod 600 ~/.ssh/config
 
       - name: Upload rilis dan jalankan deploy
         env:
