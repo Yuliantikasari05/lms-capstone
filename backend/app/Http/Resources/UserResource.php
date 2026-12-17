@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Profiles\ProfileAvatar;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,10 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'status' => $this->status,
+            // Profil yang tersimpan di server (aturan 17 Des 2026).
+            'job_title' => $this->job_title,
+            'location' => $this->location,
+            ...ProfileAvatar::payload($this->resource),
             'primary_role' => $this->when($this->relationLoaded('roles'), fn () => $this->roles->first()?->slug),
             'roles' => RoleResource::collection($this->whenLoaded('roles')),
             // Permission hanya disertakan bila sudah di-load (endpoint login & /auth/me).

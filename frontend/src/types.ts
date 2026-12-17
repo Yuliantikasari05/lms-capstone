@@ -11,6 +11,13 @@ export interface User {
   name: string
   email: string
   status: 'active' | 'inactive' | 'suspended'
+  /** Profil tersimpan di server (Siswa, Karyawan, Mentor, Lembaga). */
+  job_title?: string | null
+  location?: string | null
+  /** Foto unggahan, relatif terhadap alamat API (pakai avatarSource()). */
+  avatar_url?: string | null
+  /** Avatar sistem, mis. "system:cat-amber". */
+  avatar_system?: string | null
   primary_role: RoleSlug | null
   roles: Role[]
   permissions: string[]

@@ -3,11 +3,12 @@
 namespace App\Support\Discussions;
 
 use App\Models\User;
+use App\Support\Profiles\ProfileAvatar;
 
 /** Bentuk data penulis diskusi yang dipakai semua resource forum. */
 final class DiscussionAuthor
 {
-    /** @return array{id: int, name: string, role: string, initials: string}|null */
+    /** @return array{id: int, name: string, role: string, initials: string, avatar_url: string|null, avatar_system: string|null}|null */
     public static function payload(?User $user): ?array
     {
         if ($user === null) {
@@ -19,6 +20,7 @@ final class DiscussionAuthor
             'name' => $user->name,
             'role' => $user->roles->first()?->name ?? 'Pengguna',
             'initials' => self::initials($user->name),
+            ...ProfileAvatar::payload($user),
         ];
     }
 

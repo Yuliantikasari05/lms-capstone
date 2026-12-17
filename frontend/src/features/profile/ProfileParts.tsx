@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { Field, inputClass } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { SYSTEM_AVATARS } from '../../pages/mentor/profileData'
+import { toApiError } from '../../lib/api'
+import { AVATAR_MAX_BYTES, AVATAR_TYPES } from './profileApi'
 import type { ProfilePreview } from './profileStore'
 
 /*
@@ -168,8 +170,8 @@ export function ProfileBarChart({ items, label }: { items: { label: string; coun
 }
 
 /**
- * Edit profil pratinjau (Siswa/Karyawan): foto atau avatar sistem, nama, pekerjaan/sekolah, lokasi.
- * Sama dengan editor profil Mentor; perubahan belum tersimpan ke server.
+ * Edit profil (Siswa, Karyawan, Mentor): foto atau avatar sistem, nama, pekerjaan/sekolah, lokasi.
+ * `onSave` menyimpan ke server; foto unggahan dikirim sebagai File (JPG/PNG/WebP, maks 2 MB).
  * Pasang hanya saat dibuka (`{open && <PreviewEditModal open … />}`) agar isian selalu mulai dari data terbaru.
  */
 export function PreviewEditModal({
@@ -187,22 +189,24 @@ export function PreviewEditModal({
   email: string
   jobLabel: string
   jobPlaceholder: string
-  onSave: (profile: ProfilePreview) => void
+  onSave: (profile: ProfilePreview, photo: File | null) => Promise<void>
 }) {
   const [draft, setDraft] = useState<ProfilePreview>(initial)
+  const [photo, setPhoto] = useState<File | null>(null)
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    if (!AVATAR_TYPES.includes(file.type)) {
       setError('Pilih foto berformat PNG, JPG, atau WEBP.')
       return
     }
-    if (file.size > 3 * 1024 * 1024) {
-      setError('Ukuran foto maksimal 3 MB.')
+    if (file.size > AVATAR_MAX_BYTES) {
+      setError('Ukuran foto maksimal 2 MB.')
       return
     }
     const reader = new FileReader()
@@ -211,6 +215,7 @@ export function PreviewEditModal({
       if (typeof reader.result === 'string') {
         const avatar = reader.result
         setDraft((current) => ({ ...current, avatar }))
+        setPhoto(file)
         setError('')
       } else {
         setError('Foto tidak dapat dibaca. Coba pilih file lain.')
@@ -224,14 +229,22 @@ export function PreviewEditModal({
     reader.readAsDataURL(file)
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving) return
     const name = draft.name.trim()
     if (!name) {
       setError('Nama harus diisi.')
       return
     }
-    onSave({ ...draft, name, jobTitle: draft.jobTitle.trim(), location: draft.location.trim() })
+    setSaving(true)
+    setError('')
+    try {
+      await onSave({ ...draft, name, jobTitle: draft.jobTitle.trim(), location: draft.location.trim() }, photo)
+    } catch (saveError) {
+      setError(toApiError(saveError).message)
+      setSaving(false)
+    }
   }
 
   return (
@@ -240,13 +253,14 @@ export function PreviewEditModal({
       title="Edit profil"
       onClose={onClose}
       size="lg"
+      dismissible={!saving}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
             Batal
           </Button>
-          <Button type="submit" form="profile-preview-form" disabled={reading} icon={<Check className="h-4 w-4" aria-hidden />}>
-            Simpan perubahan
+          <Button type="submit" form="profile-preview-form" disabled={reading || saving} icon={<Check className="h-4 w-4" aria-hidden />}>
+            {saving ? 'Menyimpan…' : 'Simpan perubahan'}
           </Button>
         </>
       }
@@ -270,7 +284,19 @@ export function PreviewEditModal({
               {reading ? 'Memuat foto…' : 'Unggah foto dari perangkat'}
             </label>
             <input id="profile-preview-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={choosePhoto} className="sr-only" />
-            <p className="mt-1 text-[10px] text-slate-500">PNG, JPG, atau WEBP · maksimal 3 MB</p>
+            <p className="mt-1 text-[10px] text-slate-500">PNG, JPG, atau WEBP · maksimal 2 MB</p>
+            {draft.avatar && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft((current) => ({ ...current, avatar: '' }))
+                  setPhoto(null)
+                }}
+                className="mt-1 text-[11px] text-slate-500 hover:text-rose-600 hover:underline"
+              >
+                Hapus foto (pakai inisial)
+              </button>
+            )}
           </div>
 
           <div className="mt-4">
@@ -282,6 +308,7 @@ export function PreviewEditModal({
                   type="button"
                   onClick={() => {
                     setDraft((current) => ({ ...current, avatar: avatar.id }))
+                    setPhoto(null)
                     setError('')
                   }}
                   aria-pressed={draft.avatar === avatar.id}
@@ -331,7 +358,6 @@ export function PreviewEditModal({
         <Field id="profile-preview-email" label="Email">
           <input id="profile-preview-email" value={email} className={`${inputClass()} bg-slate-100 text-slate-500`} readOnly />
         </Field>
-        <p className="text-[11px] text-slate-500">Perubahan ini masih pratinjau dan belum tersimpan ke server.</p>
         {error && (
           <p role="alert" className="text-xs text-rose-700">
             {error}

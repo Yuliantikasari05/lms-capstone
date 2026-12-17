@@ -12,7 +12,9 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
+import { ProfileAvatar } from '../../components/ProfileAvatar'
 import { Button } from '../../components/ui/Button'
+import { AVATAR_MAX_BYTES, AVATAR_TYPES, avatarSource, uploadMyAvatar } from '../../features/profile/profileApi'
 import { ErrorState, Spinner } from '../../components/ui/States'
 import { toApiError } from '../../lib/api'
 import { useApiData } from '../../lib/useApiData'
@@ -91,6 +93,7 @@ export default function LembagaPengaturan() {
 }
 
 function InstructorProfile({ user, profile }: { user: InstitutionProfileData; profile: LembagaProfile }) {
+  const { user: account } = useAuth()
   const instructorStats = [
     { value: user.completedClasses, label: 'Kelas Selesai', color: 'text-blue-700' },
     { value: user.rating === null ? '—' : user.rating.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), label: 'Rating', color: 'text-emerald-700' },
@@ -102,9 +105,13 @@ function InstructorProfile({ user, profile }: { user: InstitutionProfileData; pr
     <section aria-labelledby="instructor-name" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-slate-100 bg-gradient-to-br from-blue-50 to-indigo-100 text-2xl font-bold text-blue-800 shadow-sm">
-            {getInitials(user.name)}
-          </div>
+          {avatarSource(account) ? (
+            <ProfileAvatar name={user.name} avatar={avatarSource(account)} className="h-24 w-24 border-2 border-slate-100 text-2xl shadow-sm" />
+          ) : (
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-slate-100 bg-gradient-to-br from-blue-50 to-indigo-100 text-2xl font-bold text-blue-800 shadow-sm">
+              {getInitials(user.name)}
+            </div>
+          )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 id="instructor-name" className="text-2xl font-bold tracking-tight text-slate-900">{user.name}</h1>
@@ -163,6 +170,9 @@ function EditInstructorProfile({
   onBack: () => void
 }) {
   const navigate = useNavigate()
+  const { user: account, updateUser } = useAuth()
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoError, setPhotoError] = useState('')
   const [formData, setFormData] = useState({
     fullName: profile.name,
     email: profile.account.email,
@@ -182,11 +192,18 @@ function EditInstructorProfile({
 
   function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      event.target.value = ''
+    if (!AVATAR_TYPES.includes(file.type)) {
+      setPhotoError('Pilih foto berformat PNG, JPG, atau WEBP.')
       return
     }
+    if (file.size > AVATAR_MAX_BYTES) {
+      setPhotoError('Ukuran foto maksimal 2 MB.')
+      return
+    }
+    setPhotoError('')
+    setPhotoFile(file)
     setPhoto(URL.createObjectURL(file))
   }
 
@@ -197,6 +214,8 @@ function EditInstructorProfile({
     setBusy(true)
     try {
       await updateProfile({ name: formData.fullName.trim(), description: formData.bio.trim() || null })
+      // Foto profil disimpan di server (dipakai juga di menu akun, diskusi, dan papan peringkat).
+      if (photoFile) updateUser(await uploadMyAvatar(photoFile))
       onSaved('Profil lembaga berhasil diperbarui.')
     } catch (error) {
       onSaved(toApiError(error).message)
@@ -228,14 +247,18 @@ function EditInstructorProfile({
           <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-slate-200 bg-slate-50">
             {photo ? (
               <img src={photo} alt="Pratinjau foto profil" className="h-full w-full object-cover" />
+            ) : avatarSource(account) ? (
+              <ProfileAvatar name={formData.fullName} avatar={avatarSource(account)} className="h-full w-full text-xl" />
             ) : (
               <span className="text-xl font-bold text-blue-800">{getInitials(formData.fullName)}</span>
             )}
           </div>
           <label className="cursor-pointer text-xs font-bold text-blue-700 hover:text-blue-900">
             <span className="inline-flex items-center gap-1.5"><ImagePlus className="h-3.5 w-3.5" aria-hidden /> Ubah Foto</span>
-            <input type="file" accept="image/*" className="sr-only" onChange={choosePhoto} />
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={choosePhoto} />
           </label>
+          <p className="text-center text-[10px] text-slate-500">PNG, JPG, atau WEBP · maks. 2 MB</p>
+          {photoError && <p role="alert" className="text-center text-[11px] text-rose-700">{photoError}</p>}
         </div>
 
         <div className="min-w-0 space-y-4">

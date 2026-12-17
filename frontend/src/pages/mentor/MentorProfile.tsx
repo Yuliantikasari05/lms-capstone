@@ -1,19 +1,12 @@
-import { BookOpen, CalendarDays, Camera, Check, LockKeyhole, Mail, MapPin, Pencil, ShieldCheck, Star, Users } from 'lucide-react'
-import { useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { BookOpen, CalendarDays, Check, LockKeyhole, Mail, MapPin, Pencil, ShieldCheck, Star, Users } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { ProfileAvatar } from '../../components/ProfileAvatar'
 import { Button } from '../../components/ui/Button'
-import { Field, inputClass } from '../../components/ui/Field'
-import { Modal } from '../../components/ui/Modal'
+import { PreviewEditModal } from '../../features/profile/ProfileParts'
+import { profileOf, saveMyProfile } from '../../features/profile/profileStore'
 import { MENTOR_COURSES } from './courseData'
-import {
-  getMentorProfile,
-  saveMentorProfile,
-  subscribeMentorProfile,
-  SYSTEM_AVATARS,
-  type MentorProfilePreferences,
-} from './profileData'
 
 function joinedDate(value: string | null) {
   if (!value) return 'Belum tersedia'
@@ -24,20 +17,13 @@ function joinedDate(value: string | null) {
 }
 
 export default function MentorProfile() {
-  const { user } = useAuth()
-  const profile = useSyncExternalStore(
-    subscribeMentorProfile,
-    () => getMentorProfile(user?.id ?? -1, user?.name ?? ''),
-  )
+  const { user, updateUser } = useAuth()
+  const profile = profileOf(user)
   const [editOpen, setEditOpen] = useState(false)
-  const [draft, setDraft] = useState<MentorProfilePreferences>(profile)
-  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [isReadingFile, setIsReadingFile] = useState(false)
 
   if (!user) return null
 
-  const userId = user.id
   const totalParticipants = MENTOR_COURSES.reduce((total, course) => total + course.students, 0)
   const averageRating = MENTOR_COURSES.reduce((total, course) => total + (course.rating ?? 0), 0) / MENTOR_COURSES.length
   const reviews = MENTOR_COURSES.flatMap((course) =>
@@ -48,58 +34,6 @@ export default function MentorProfile() {
     { label: 'Pelatihan', count: MENTOR_COURSES.filter((course) => course.type === 'training').length, color: '#fbbf24' },
     { label: 'Webinar', count: MENTOR_COURSES.filter((course) => course.type === 'webinar').length, color: '#cbd5e1' },
   ]
-
-  function openEditor() {
-    setDraft({ ...profile })
-    setError('')
-    setEditOpen(true)
-  }
-
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setError('Pilih foto berformat PNG, JPG, atau WEBP.')
-      return
-    }
-    if (file.size > 3 * 1024 * 1024) {
-      setError('Ukuran foto maksimal 3 MB.')
-      return
-    }
-
-    const reader = new FileReader()
-    setIsReadingFile(true)
-    reader.onload = () => {
-      const avatarData = reader.result
-      if (typeof avatarData === 'string') {
-        setDraft((current) => ({ ...current, avatar: avatarData }))
-        setError('')
-      } else {
-        setError('Foto tidak dapat dibaca. Coba pilih file lain.')
-      }
-      setIsReadingFile(false)
-    }
-    reader.onerror = () => {
-      setError('Foto gagal dibaca. Coba pilih file lain.')
-      setIsReadingFile(false)
-    }
-    reader.readAsDataURL(file)
-  }
-
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const name = draft.name.trim()
-    const jobTitle = draft.jobTitle.trim()
-    if (!name || !jobTitle) {
-      setError('Nama dan pekerjaan harus diisi.')
-      return
-    }
-    saveMentorProfile(userId, { ...draft, name, jobTitle, location: draft.location.trim() })
-    setEditOpen(false)
-    setError('')
-    setNotice('Perubahan profil tersimpan pada pratinjau ini.')
-  }
 
   return (
     <div className="space-y-5">
@@ -124,9 +58,9 @@ export default function MentorProfile() {
               <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">
                 <ShieldCheck className="h-4 w-4" aria-hidden />Mentor · {user.status === 'active' ? 'Aktif' : user.status}
               </p>
-              <p className="mt-2 text-sm font-medium text-slate-600">{profile.jobTitle}</p>
+              <p className="mt-2 text-sm font-medium text-slate-600">{profile.jobTitle || 'Mentor'}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={openEditor} icon={<Pencil className="h-4 w-4" aria-hidden />}>Edit profil</Button>
+                <Button onClick={() => setEditOpen(true)} icon={<Pencil className="h-4 w-4" aria-hidden />}>Edit profil</Button>
                 <Link to="/mentor/security" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                   <LockKeyhole className="h-4 w-4" aria-hidden />Keamanan
                 </Link>
@@ -136,7 +70,7 @@ export default function MentorProfile() {
 
           <div className="mt-6 grid gap-3 border-t border-white/70 pt-4 sm:grid-cols-2 xl:grid-cols-4">
             <ProfileFact icon={<Mail className="h-4 w-4" aria-hidden />} value={user.email} label="Email" />
-            <ProfileFact icon={<BookOpen className="h-4 w-4" aria-hidden />} value={profile.jobTitle} label="Pekerjaan" />
+            <ProfileFact icon={<BookOpen className="h-4 w-4" aria-hidden />} value={profile.jobTitle || 'Belum diatur'} label="Pekerjaan" />
             <ProfileFact icon={<CalendarDays className="h-4 w-4" aria-hidden />} value={joinedDate(user.created_at)} label="Bergabung sejak" />
             <ProfileFact icon={<MapPin className="h-4 w-4" aria-hidden />} value={profile.location || 'Belum diatur'} label="Lokasi" />
           </div>
@@ -176,75 +110,23 @@ export default function MentorProfile() {
         </section>
       </div>
 
-      <p className="text-center text-[10px] text-slate-400">Statistik kursus dan perubahan profil merupakan pratinjau frontend.</p>
+      <p className="text-center text-[10px] text-slate-400">Statistik kursus merupakan pratinjau frontend.</p>
 
-      <Modal
-        open={editOpen}
-        title="Edit profil"
-        onClose={() => setEditOpen(false)}
-        size="lg"
-        footer={(
-          <>
-            <Button variant="secondary" onClick={() => setEditOpen(false)}>Batal</Button>
-            <Button type="submit" form="mentor-profile-edit-form" disabled={isReadingFile} icon={<Check className="h-4 w-4" aria-hidden />}>
-              Simpan perubahan
-            </Button>
-          </>
-        )}
-      >
-        <form id="mentor-profile-edit-form" onSubmit={saveProfile} className="space-y-5">
-          <div>
-            <p className="mb-3 text-sm font-medium text-slate-700">Foto profil</p>
-            <div className="flex flex-col items-center">
-              <div className="relative">
-                <ProfileAvatar name={draft.name} avatar={draft.avatar} className="h-24 w-24 border-2 border-slate-100 text-4xl" />
-                <button type="button" onClick={() => document.getElementById('mentor-profile-photo')?.click()} aria-label="Pilih foto profil" className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-slate-700 hover:bg-slate-300">
-                  <Camera className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-              <label htmlFor="mentor-profile-photo" className="mt-2 cursor-pointer text-xs font-medium text-brand-700 hover:underline">
-                {isReadingFile ? 'Memuat foto…' : 'Unggah foto dari perangkat'}
-              </label>
-              <input id="mentor-profile-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={choosePhoto} className="sr-only" />
-              <p className="mt-1 text-[10px] text-slate-500">PNG, JPG, atau WEBP · maksimal 3 MB</p>
-            </div>
-
-            <div className="mt-4">
-              <p className="mb-2 text-xs font-medium text-slate-700">Atau pilih avatar dari sistem</p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                {SYSTEM_AVATARS.map((avatar) => (
-                  <button
-                    key={avatar.id}
-                    type="button"
-                    onClick={() => { setDraft((current) => ({ ...current, avatar: avatar.id })); setError('') }}
-                    aria-pressed={draft.avatar === avatar.id}
-                    className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-[9px] text-slate-600 ${draft.avatar === avatar.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-200' : 'border-slate-200 hover:bg-slate-50'}`}
-                  >
-                    <ProfileAvatar name={avatar.label} avatar={avatar.id} className="h-11 w-11 text-2xl" />
-                    {avatar.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <Field id="mentor-profile-name" label="Nama lengkap">
-            <input id="mentor-profile-name" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} className={inputClass()} placeholder="Tulis nama lengkap Anda" maxLength={100} required data-autofocus />
-          </Field>
-          <Field id="mentor-profile-job" label="Title / pekerjaan">
-            <input id="mentor-profile-job" value={draft.jobTitle} onChange={(event) => setDraft((current) => ({ ...current, jobTitle: event.target.value }))} className={inputClass()} placeholder="Contoh: Mentor Fullstack Developer" maxLength={100} required />
-          </Field>
-          <Field id="mentor-profile-location" label="Lokasi (opsional)">
-            <input id="mentor-profile-location" value={draft.location} onChange={(event) => setDraft((current) => ({ ...current, location: event.target.value }))} className={inputClass()} placeholder="Contoh: Jakarta, Indonesia" maxLength={100} />
-          </Field>
-          {user.email && (
-            <Field id="mentor-profile-email" label="Email">
-              <input id="mentor-profile-email" value={user.email} className={`${inputClass()} bg-slate-100 text-slate-500`} readOnly />
-            </Field>
-          )}
-          {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
-        </form>
-      </Modal>
+      {editOpen && (
+        <PreviewEditModal
+          open
+          onClose={() => setEditOpen(false)}
+          initial={profile}
+          email={user.email}
+          jobLabel="Pekerjaan / keahlian"
+          jobPlaceholder="Contoh: Mentor Pemrograman Web"
+          onSave={async (next, photo) => {
+            updateUser(await saveMyProfile(user, next, photo))
+            setEditOpen(false)
+            setNotice('Profil berhasil disimpan.')
+          }}
+        />
+      )}
     </div>
   )
 }

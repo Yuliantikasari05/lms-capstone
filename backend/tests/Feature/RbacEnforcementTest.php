@@ -56,6 +56,13 @@ class RbacEnforcementTest extends TestCase
         'DELETE api/v1/notifications/{notification}',
         // Webhook Midtrans: tanpa login dan diverifikasi tanda tangan, bukan lewat matriks izin.
         'POST api/v1/payments/notification',
+        // Profil milik sendiri (data & foto) untuk Siswa/Karyawan/Mentor/Lembaga; role dibatasi di ProfileController.
+        'PATCH api/v1/profile',
+        'POST api/v1/profile/avatar',
+        'PUT api/v1/profile/avatar',
+        'DELETE api/v1/profile/avatar',
+        // Foto profil untuk pengguna yang login (diskusi, papan peringkat).
+        'GET api/v1/users/{user}/avatar',
     ];
 
     /** Status yang berarti "lolos otorisasi" (respons sukses atau galat validasi). */

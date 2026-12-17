@@ -6,6 +6,8 @@ export interface DiscussionAuthor {
   name: string
   role: string
   initials: string
+  avatar_url?: string | null
+  avatar_system?: string | null
 }
 
 export interface DiscussionReply {

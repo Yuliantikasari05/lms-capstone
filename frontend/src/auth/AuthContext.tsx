@@ -11,6 +11,8 @@ interface AuthContextValue {
   logout: () => Promise<void>
   retryBoot: () => void
   clearNotice: () => void
+  /** Ganti data akun di memori setelah profil disimpan (respons PATCH /profile, /profile/avatar). */
+  updateUser: (user: User) => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -98,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       retryBoot: () => setAttempt((n) => n + 1),
       clearNotice: () => setNotice(null),
+      updateUser: setUser,
     }),
     [user, booting, bootError, notice, login, logout],
   )
