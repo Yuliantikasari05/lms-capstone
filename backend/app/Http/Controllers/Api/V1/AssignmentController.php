@@ -26,7 +26,7 @@ class AssignmentController extends Controller
     public function index(Request $request)
     {
         $query = Assignment::query()
-            ->with(['course', 'questions'])
+            ->with(['course', 'questions', 'creator', 'reviewer'])
             ->withCount(['questions', 'submissions'])
             ->whereHas('course', fn ($course) => $course->visibleTo($request->user()));
 
@@ -56,7 +56,7 @@ class AssignmentController extends Controller
         Gate::authorize('view', $assignment);
 
         return new AssignmentResource(
-            $assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']),
+            $assignment->load(['course', 'questions', 'creator', 'reviewer'])->loadCount(['questions', 'submissions']),
         );
     }
 
@@ -108,14 +108,30 @@ class AssignmentController extends Controller
         }
 
         $wasAvailable = $assignment->isAvailableToParticipants();
+        $resubmitted = false;
 
-        DB::transaction(function () use ($assignment, $data, $questions, $request) {
+        DB::transaction(function () use ($assignment, $data, $questions, $request, &$resubmitted) {
             $before = $assignment->only(['title', 'kind', 'status', 'is_active', 'due_at', 'course_module_id', 'xp_points']);
             $assignment->fill($data);
 
             // Ujian yang diubah jenisnya kembali menunggu review Admin.
             if (array_key_exists('kind', $data) && $assignment->kind === Assignment::KIND_EXAM && $assignment->status === Assignment::STATUS_APPROVED) {
                 $assignment->status = Assignment::STATUS_PENDING;
+            }
+
+            // Ujian yang ditolak yang diperbaiki Mentor diajukan ulang untuk review Admin.
+            if ($assignment->kind === Assignment::KIND_EXAM && $assignment->status === Assignment::STATUS_REJECTED) {
+                $assignment->status = Assignment::STATUS_PENDING;
+            }
+
+            // Setiap ujian yang masuk kembali ke antrean review (dari ditolak/terbit) diberi tahu ke Admin.
+            if ($assignment->kind === Assignment::KIND_EXAM
+                && $assignment->status === Assignment::STATUS_PENDING
+                && $before['status'] !== Assignment::STATUS_PENDING) {
+                $assignment->review_note = null;
+                $assignment->reviewed_by = null;
+                $assignment->reviewed_at = null;
+                $resubmitted = true;
             }
 
             $assignment->save();
@@ -132,8 +148,11 @@ class AssignmentController extends Controller
         });
 
         $this->notifyParticipantsIfNowAvailable($assignment, $wasAvailable, $request->user());
+        if ($resubmitted) {
+            $this->notifyReviewers($assignment, $assignment->course, $request->user());
+        }
 
-        return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
+        return new AssignmentResource($assignment->load(['course', 'questions', 'creator', 'reviewer'])->loadCount(['questions', 'submissions']));
     }
 
     public function destroy(Request $request, Assignment $assignment): JsonResponse
@@ -203,7 +222,7 @@ class AssignmentController extends Controller
         // Ujian disetujui = baru tersedia bagi peserta; atas nama pembuatnya (Mentor), bukan reviewer.
         $this->notifyParticipantsIfNowAvailable($assignment, false, $assignment->creator ?? $request->user());
 
-        return new AssignmentResource($assignment->load(['course', 'questions'])->loadCount(['questions', 'submissions']));
+        return new AssignmentResource($assignment->load(['course', 'questions', 'creator', 'reviewer'])->loadCount(['questions', 'submissions']));
     }
 
     /** Peserta diberi tahu hanya saat tugas BERUBAH menjadi tersedia, agar edit biasa tidak mengirim ulang. */
@@ -233,7 +252,7 @@ class AssignmentController extends Controller
             $actor->name,
             $actor->roles->first()?->name ?? 'Mentor',
             'Review ujian',
-            '/admin/courses',
+            '/admin/courses/'.$course->id.'?tab=exams',
         ));
     }
 
