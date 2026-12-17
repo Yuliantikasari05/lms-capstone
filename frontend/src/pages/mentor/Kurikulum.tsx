@@ -50,6 +50,7 @@ import { SessionScheduleFields } from './SessionScheduleFields'
 import type { SessionScheduleDetails } from './sessionData'
 import { materialFileObjectUrl } from '../../features/courses/materialFile'
 import { googleDriveEmbedUrl, isDirectVideoUrl, videoEmbedUrl } from './materialPreview'
+import { courseTypeLabel } from './courseData'
 
 type ItemSelection = CurriculumItemType
 type ItemWizardStep = 1 | 2 | 3
@@ -876,6 +877,9 @@ function CurriculumClassCard({
             <h2 className="text-sm font-semibold text-slate-900">{curriculumClass.title}</h2>
             <span className={`rounded px-2 py-1 text-[9px] font-semibold ${curriculumClass.audience === 'Siswa' ? 'bg-indigo-50 text-indigo-700' : 'bg-violet-50 text-violet-700'}`}>
               {curriculumClass.audience}
+            </span>
+            <span className="rounded bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-700">
+              {courseTypeLabel(curriculumClass.courseType)}
             </span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500">

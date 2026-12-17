@@ -149,6 +149,68 @@ class AssignmentApiTest extends TestCase
             ->assertJsonValidationErrors(['course_module_id']);
     }
 
+    public function test_a_mentor_can_move_an_assignment_to_another_owned_course(): void
+    {
+        $newCourse = Course::factory()->active()->mentoredBy($this->mentor)->create(['title' => 'Excel Lanjutan']);
+        $module = CourseModule::factory()->create(['course_id' => $this->course->id]);
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload())
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_module_id' => $module->id])
+            ->assertOk();
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_id' => $newCourse->id])
+            ->assertOk()
+            ->assertJsonPath('data.course_id', $newCourse->id)
+            ->assertJsonPath('data.course.title', 'Excel Lanjutan')
+            ->assertJsonPath('data.course_module_id', null);
+
+        $this->assertSame($newCourse->id, $assignment->fresh()->course_id);
+        $this->assertNull($assignment->fresh()->course_module_id);
+    }
+
+    public function test_a_mentor_cannot_move_an_assignment_to_another_mentors_course(): void
+    {
+        $otherMentor = $this->userWithRole(Role::MENTOR, ['email' => 'lain@example.test']);
+        $otherCourse = Course::factory()->active()->mentoredBy($otherMentor)->create();
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload())
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_id' => $otherCourse->id])
+            ->assertForbidden();
+
+        $this->assertSame($this->course->id, $assignment->fresh()->course_id);
+    }
+
+    public function test_an_assignment_with_submissions_cannot_be_moved_to_another_course(): void
+    {
+        $newCourse = Course::factory()->active()->mentoredBy($this->mentor)->create();
+        $this->as($this->mentor)
+            ->postJson('/api/v1/courses/'.$this->course->id.'/assignments', $this->payload())
+            ->assertCreated();
+        $assignment = Assignment::firstOrFail();
+        $student = $this->userWithRole(Role::SISWA);
+        AssignmentSubmission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'submitted_at' => now(),
+            'status' => AssignmentSubmission::STATUS_SUBMITTED,
+        ]);
+
+        $this->as($this->mentor)
+            ->patchJson('/api/v1/assignments/'.$assignment->id, ['course_id' => $newCourse->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['course_id']);
+
+        $this->assertSame($this->course->id, $assignment->fresh()->course_id);
+    }
+
     public function test_an_exam_waits_for_admin_review_before_it_can_be_activated(): void
     {
         $this->as($this->mentor)

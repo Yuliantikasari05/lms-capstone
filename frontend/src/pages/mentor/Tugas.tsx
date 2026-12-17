@@ -449,10 +449,11 @@ function NewAssignmentForm({
 
     try {
       if (assignment) {
-        await updateAssignment(assignment.id, input)
+        await updateAssignment(assignment.id, Number(courseId), input)
+        const selectedCourse = courses.find((course) => course.id === Number(courseId))
         onSaved(input.kind === 'Ujian' && assignment.approval === 'Ditolak'
-          ? `Ujian "${input.title}" dikirim ulang ke Admin untuk persetujuan.`
-          : `Tugas "${input.title}" diperbarui.`)
+          ? `Ujian "${input.title}" dikirim ulang ke Admin untuk persetujuan${selectedCourse ? ` pada kursus "${selectedCourse.title}"` : ''}.`
+          : `Tugas "${input.title}" diperbarui${selectedCourse ? ` pada kursus "${selectedCourse.title}"` : ''}.`)
       } else {
         await createAssignment(Number(courseId), input)
         onSaved(evaluation === 'Ujian'
